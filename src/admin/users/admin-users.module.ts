@@ -45,5 +45,6 @@ import { SuperuserProtectionPolicy } from './users.policies.js';
     CanUpdateUsers,
     SuperuserProtectionPolicy,
   ],
+  exports: [SuperuserProtectionPolicy],
 })
 export class AdminUsersModule {}

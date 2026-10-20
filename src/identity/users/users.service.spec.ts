@@ -12,6 +12,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     passwordHash: 'stored-hash',
     emailVerifiedAt: null,
     isSuperuser: false,
+    isContentCreator: false,
     passwordResetRequired: false,
     deletedAt: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -93,6 +94,7 @@ describe('UsersService', () => {
       passwordHash: 'hash',
       emailVerifiedAt: null,
       isSuperuser: false,
+      isContentCreator: false,
     });
 
     expect(create).toHaveBeenCalledWith({
@@ -101,6 +103,7 @@ describe('UsersService', () => {
       passwordHash: 'hash',
       emailVerifiedAt: null,
       isSuperuser: false,
+      isContentCreator: false,
     });
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -124,6 +127,7 @@ describe('UsersService', () => {
         passwordHash: 'hash',
         emailVerifiedAt: null,
         isSuperuser: false,
+        isContentCreator: false,
       },
       manager,
     );
@@ -179,6 +183,25 @@ describe('UsersService', () => {
       2,
       { id: 'user-1' },
       { passwordHash: 'new-hash', passwordResetRequired: false },
+    );
+  });
+
+  it('sets the content-creator flag through the repository or a transaction', async () => {
+    const managerUpdate = vi.fn().mockResolvedValue(undefined);
+    const manager = {
+      getRepository: vi.fn().mockReturnValue({ update: managerUpdate }),
+    } as unknown as EntityManager;
+
+    await service.setContentCreator('user-1', true);
+    await service.setContentCreator('user-2', false, manager);
+
+    expect(update).toHaveBeenCalledWith(
+      { id: 'user-1' },
+      { isContentCreator: true },
+    );
+    expect(managerUpdate).toHaveBeenCalledWith(
+      { id: 'user-2' },
+      { isContentCreator: false },
     );
   });
 });

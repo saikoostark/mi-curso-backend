@@ -10,6 +10,7 @@ export interface SeedUserInput {
   username: string;
   password: string;
   isSuperuser?: boolean;
+  isContentCreator?: boolean;
 }
 
 /**
@@ -17,8 +18,9 @@ export interface SeedUserInput {
  *
  * The seeded `attributes` catalog is deliberately left alone: migrations own
  * it and specs only assert against it. Cascades remove the grants
- * (`user_attributes`), memberships (`user_groups`), token rows and the audit
- * trail written while setting up/tearing down the previous test.
+ * (`user_attributes`), memberships (`user_groups`), token rows, creator-request
+ * history and the audit trail written while setting up/tearing down the
+ * previous test.
  *
  * @param dataSource - Application data source (test database).
  */
@@ -26,7 +28,7 @@ export async function truncateForAuthorization(
   dataSource: DataSource,
 ): Promise<void> {
   await dataSource.query(
-    'TRUNCATE TABLE audit_logs, refresh_tokens, auth_tokens, groups, users CASCADE',
+    'TRUNCATE TABLE audit_logs, refresh_tokens, auth_tokens, creator_requests, groups, users CASCADE',
   );
 }
 
@@ -36,7 +38,7 @@ export async function truncateForAuthorization(
  * themselves.
  *
  * @param dataSource - Application data source (test database).
- * @param input - Email/username/password and the superuser flag.
+ * @param input - Email/username/password and the superuser/content-creator flags.
  * @returns The new user's id.
  */
 export async function seedVerifiedUser(
@@ -45,10 +47,16 @@ export async function seedVerifiedUser(
 ): Promise<string> {
   const passwordHash = await hashPassword(input.password);
   const rows = await dataSource.query<{ id: string }[]>(
-    `INSERT INTO "users" ("email", "username", "passwordHash", "emailVerifiedAt", "isSuperuser")
-     VALUES ($1, $2, $3, now(), $4)
+    `INSERT INTO "users" ("email", "username", "passwordHash", "emailVerifiedAt", "isSuperuser", "isContentCreator")
+     VALUES ($1, $2, $3, now(), $4, $5)
      RETURNING "id"`,
-    [input.email, input.username, passwordHash, input.isSuperuser ?? false],
+    [
+      input.email,
+      input.username,
+      passwordHash,
+      input.isSuperuser ?? false,
+      input.isContentCreator ?? false,
+    ],
   );
 
   // Accounts and profiles are born together; the profile row is all-null here.

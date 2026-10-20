@@ -15,9 +15,12 @@ import {
  * both uniqueness and login lookups are case-insensitive. A user cannot log in
  * until `emailVerifiedAt` is set; `isSuperuser` bypasses attribute checks
  * (see the ABAC phase) but never policy protections around superuser records.
+ * `isContentCreator` is a separate capability flag: it is granted by the admin
+ * creator-request review flow and is never writable through the generic user
+ * update endpoints.
  *
- * Display data (first/last name and phone) lives in the 1:1 `UserProfile`
- * record (`user_profiles`), created together with the account by
+ * Display data (first/last name, phone, bio and avatar URL) lives in the 1:1
+ * `UserProfile` record (`user_profiles`), created together with the account by
  * `UserProvisioningService`.
  *
  * Deletion is soft: `deletedAt` marks the account as gone while the row (and
@@ -62,6 +65,14 @@ export class User {
 
   @Column({ type: 'boolean', default: false })
   isSuperuser: boolean;
+
+  /**
+   * Whether this account may act as a content creator (create/manage courses
+   * and accept collaboration invitations). Granted only by approving a creator
+   * request; never settable through generic account updates.
+   */
+  @Column({ type: 'boolean', default: false })
+  isContentCreator: boolean;
 
   /**
    * Set by an admin restore: the stored password is no longer sufficient to

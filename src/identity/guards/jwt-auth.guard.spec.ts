@@ -47,7 +47,11 @@ describe('JwtAuthGuard', () => {
     verifyAccessToken = vi.fn();
     isJtiDenied = vi.fn().mockResolvedValue(false);
     isRevoked = vi.fn().mockResolvedValue(false);
-    findById = vi.fn().mockResolvedValue({ id: 'user-1', isSuperuser: false });
+    findById = vi.fn().mockResolvedValue({
+      id: 'user-1',
+      isSuperuser: false,
+      isContentCreator: false,
+    });
 
     guard = new JwtAuthGuard(
       { verifyAccessToken } as unknown as AccessTokenService,
@@ -148,6 +152,7 @@ describe('JwtAuthGuard', () => {
     expect(request.user).toEqual({
       id: 'user-1',
       isSuperuser: false,
+      isContentCreator: false,
       jti: 'jti-1',
       accessExpiresAtMs: 200_000,
     });
@@ -161,7 +166,11 @@ describe('JwtAuthGuard', () => {
       iatMs: 100_500,
       exp: 200,
     });
-    findById.mockResolvedValue({ id: 'user-1', isSuperuser: true });
+    findById.mockResolvedValue({
+      id: 'user-1',
+      isSuperuser: true,
+      isContentCreator: false,
+    });
     const request: GuardRequest = {
       headers: { authorization: 'Bearer token' },
     };
@@ -170,6 +179,7 @@ describe('JwtAuthGuard', () => {
     expect(request.user).toEqual({
       id: 'user-1',
       isSuperuser: true,
+      isContentCreator: false,
       jti: 'jti-1',
       accessExpiresAtMs: 200_000,
     });

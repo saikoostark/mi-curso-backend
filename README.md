@@ -5,9 +5,9 @@ identity, authorization, administration, audit and operational foundation for
 the product.
 
 The current milestone covers accounts and authentication, attribute/group-based
-authorization, admin management, audit logging, caching, rate limiting and
-health/metrics endpoints. Course catalog, lessons and enrollment modules are the
-next domain layer.
+authorization, creator onboarding, admin management, audit logging, caching,
+rate limiting and health/metrics endpoints. Course catalog, lessons and
+enrollment modules are the next domain layer.
 
 ## Stack
 
@@ -33,7 +33,10 @@ next domain layer.
 - Short-lived access tokens and rotating refresh tokens.
 - Refresh-token reuse detection, per-token revocation and logout from all devices.
 - Active-session listing, per-session revocation and a configurable session cap.
-- Profile editing, password change and self-service account deletion.
+- Profile editing (including public bio and external avatar URL), password
+  change and self-service account deletion.
+- Content-creator onboarding: verified users apply, admins approve or reject,
+  and approval grants the `isContentCreator` capability.
 - Two-sided email change: approval from the current address, then verification
   of the new address.
 - Password recovery with single-use reset tokens.
@@ -45,9 +48,11 @@ next domain layer.
 
 - Concrete `module:action` attributes such as `users:read` and `groups:manage_members`.
 - Direct user grants and group-derived grants; superusers hold the full catalog.
-- Attribute-based capability guards on user and group management routes.
+- Attribute-based capability guards on user, group and creator-request routes.
 - Admin user management: create, list, inspect, update, soft-delete, restore,
   grant/revoke attributes.
+- Admin creator-request review: pending/decided queue, approve/reject, and a
+  dedicated capability-revocation endpoint.
 - Admin group management: CRUD, membership and group attributes.
 - Paginated user and audit-log listings with filters and whitelisted sorting.
 - Search indexes backed by PostgreSQL `pg_trgm`.
@@ -276,6 +281,8 @@ envelope.
 | `DELETE` | `/auth/sessions/:id`         | Bearer                         | Revoke one session                                          |
 | `GET`    | `/auth/me`                   | Bearer                         | Current user and profile                                    |
 | `PATCH`  | `/auth/me`                   | Bearer                         | Update the current profile                                  |
+| `GET`    | `/auth/creator-request`      | Bearer                         | Read the latest creator application                         |
+| `POST`   | `/auth/creator-request`      | Bearer                         | Apply to become a content creator                           |
 | `PATCH`  | `/auth/password`             | Bearer                         | Change the password; revokes all sessions                   |
 | `POST`   | `/auth/delete-account`       | Bearer                         | Soft-delete the current account                             |
 | `GET`    | `/auth/email`                | Bearer                         | Read the pending email change                               |
@@ -307,6 +314,11 @@ any authenticated user, and superusers bypass individual checks.
 | `DELETE`         | `/users/:id`                  | `users:delete`                  | Soft-delete a user                |
 | `POST`           | `/users/:id/restore`          | `users:update`                  | Restore a deleted user            |
 | `PUT` / `DELETE` | `/users/:id/attributes/:key`  | `users:assign_attributes`       | Grant/revoke an attribute         |
+| `DELETE`         | `/users/:id/content-creator`  | `creator_requests:review`       | Revoke the creator capability     |
+| `GET`            | `/creator-requests`           | `creator_requests:read`         | Paginated creator-review queue    |
+| `GET`            | `/creator-requests/:id`       | `creator_requests:read`         | Read one creator request          |
+| `POST`           | `/creator-requests/:id/approve` | `creator_requests:review`     | Approve and grant the flag        |
+| `POST`           | `/creator-requests/:id/reject`  | `creator_requests:review`     | Reject with an optional reason    |
 | `GET` / `POST`   | `/groups`                     | `groups:read` / `groups:create` | List/create groups                |
 | `GET`            | `/groups/:id`                 | `groups:read`                   | Read a group                      |
 | `PATCH`          | `/groups/:id`                 | `groups:update`                 | Update a group                    |
@@ -317,9 +329,11 @@ any authenticated user, and superusers bypass individual checks.
 | `GET`            | `/audit-logs`                 | `audit:read`                    | Paginated, filterable audit trail |
 
 `GET /users` supports `page`, `limit`, `status=active|deleted|all`, `search`,
-`emailVerified`, `isSuperuser`, `sort=createdAt|email|username` and
-`order=asc|desc`. `GET /audit-logs` supports filters for action, actor, target,
-success and date range.
+`emailVerified`, `isSuperuser`, `isContentCreator`,
+`sort=createdAt|email|username` and `order=asc|desc`. `GET /creator-requests`
+defaults to pending applications and accepts `status=all` for decided history.
+`GET /audit-logs` supports filters for action, actor, target, success and date
+range.
 
 ### Operations
 
@@ -441,9 +455,9 @@ Production checklist:
 
 ## Current scope
 
-Implemented: identity and sessions, authorization and admin management, audit
-trail, Redis-backed rate limiting, email verification/recovery/change, Swagger,
-health, readiness and metrics.
+Implemented: identity and sessions, authorization and admin management, creator
+onboarding, audit trail, Redis-backed rate limiting, email
+verification/recovery/change, Swagger, health, readiness and metrics.
 
 Not yet implemented: course catalog, lessons and enrollment domains; MFA;
 breached-password checks; a production email provider.

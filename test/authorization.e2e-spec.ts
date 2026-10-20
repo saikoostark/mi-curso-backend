@@ -92,7 +92,7 @@ describe('Authorization (e2e)', () => {
       .get('/attributes')
       .set(bearer(rootToken))
       .expect(200);
-    expect(catalog.body.data.attributes).toHaveLength(12);
+    expect(catalog.body.data.attributes).toHaveLength(14);
     expect(
       catalog.body.data.attributes.map((entry: { key: string }) => entry.key),
     ).toEqual(expect.arrayContaining(['users:create', 'groups:read']));
@@ -353,6 +353,6 @@ describe('Authorization (e2e)', () => {
       .get('/attributes')
       .set(bearer(token))
       .expect(200);
-    expect(catalog.body.data.attributes).toHaveLength(12);
+    expect(catalog.body.data.attributes).toHaveLength(14);
   });
 });

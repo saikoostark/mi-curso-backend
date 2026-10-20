@@ -15,6 +15,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     passwordHash: 'stored-hash',
     emailVerifiedAt: new Date('2026-01-01T00:00:00.000Z'),
     isSuperuser: false,
+    isContentCreator: false,
     passwordResetRequired: false,
     deletedAt: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -43,6 +44,7 @@ function makeActor(
   return {
     id: 'admin-1',
     isSuperuser: false,
+    isContentCreator: false,
     jti: 'test-jti',
     accessExpiresAtMs: Date.now() + 900_000,
     ...overrides,

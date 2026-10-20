@@ -1,4 +1,5 @@
 import { AUDIT_ATTRIBUTES } from '../../audit/audit.attributes.js';
+import { CREATOR_REQUESTS_ATTRIBUTES } from '../creator-requests/creator-requests.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
 import type { AttributeDefinition } from './define-attributes.js';
@@ -15,6 +16,7 @@ import type { AttributeDefinition } from './define-attributes.js';
  */
 export const ATTRIBUTE_REGISTRY: readonly AttributeDefinition[] = [
   ...Object.values(USERS_ATTRIBUTES),
+  ...Object.values(CREATOR_REQUESTS_ATTRIBUTES),
   ...Object.values(GROUPS_ATTRIBUTES),
   ...Object.values(AUDIT_ATTRIBUTES),
 ];

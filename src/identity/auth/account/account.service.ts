@@ -78,6 +78,8 @@ export class AccountService {
       firstName: dto.firstName,
       lastName: dto.lastName,
       phone: dto.phone,
+      bio: dto.bio,
+      avatarUrl: dto.avatarUrl,
     });
 
     return toUserView(user, profile);

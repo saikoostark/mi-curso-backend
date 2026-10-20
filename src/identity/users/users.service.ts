@@ -12,6 +12,7 @@ export interface CreateUserRecordInput {
   passwordHash: string;
   emailVerifiedAt: Date | null;
   isSuperuser: boolean;
+  isContentCreator: boolean;
 }
 
 /**
@@ -204,6 +205,25 @@ export class UsersService {
       { id: userId },
       { emailVerifiedAt: verifiedAt },
     );
+  }
+
+  /**
+   * Sets the content-creator capability flag.
+   *
+   * Only the creator-request review flow and the dedicated admin revocation
+   * endpoint call this; generic account updates deliberately cannot write it.
+   *
+   * @param userId - User id.
+   * @param isContentCreator - New capability state.
+   * @param manager - Optional transaction manager used by the review flow.
+   */
+  async setContentCreator(
+    userId: string,
+    isContentCreator: boolean,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const repository = manager?.getRepository(User) ?? this.repository;
+    await repository.update({ id: userId }, { isContentCreator });
   }
 
   /**

@@ -10,6 +10,8 @@ export interface UserProfileFields {
   firstName: string | null;
   lastName: string | null;
   phone: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
 }
 
 /** Fields required to create the profile row of an account. */
@@ -20,13 +22,15 @@ export interface CreateUserProfileInput extends UserProfileFields {
 /**
  * Mutable profile fields.
  *
- * `undefined` leaves a field untouched; `null` clears it. All three fields are
- * nullable columns, so clearing is always valid.
+ * `undefined` leaves a field untouched; `null` clears it. Every field is a
+ * nullable column, so clearing is always valid.
  */
 export interface UpdateUserProfileChanges {
   firstName?: string | null;
   lastName?: string | null;
   phone?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
 }
 
 /**
@@ -111,6 +115,12 @@ export class UserProfilesService {
     }
     if (changes.phone !== undefined) {
       profile.phone = changes.phone;
+    }
+    if (changes.bio !== undefined) {
+      profile.bio = changes.bio;
+    }
+    if (changes.avatarUrl !== undefined) {
+      profile.avatarUrl = changes.avatarUrl;
     }
 
     return this.repository.save(profile);

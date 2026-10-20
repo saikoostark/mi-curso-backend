@@ -37,6 +37,7 @@ export interface ProvisionUserInput {
   passwordHash: string;
   emailVerifiedAt: Date | null;
   isSuperuser: boolean;
+  isContentCreator: boolean;
   profile: UserProfileFields;
 }
 
@@ -73,6 +74,7 @@ export class UserProvisioningService {
       ...input,
       emailVerifiedAt: null,
       isSuperuser: false,
+      isContentCreator: false,
     });
   }
 
@@ -89,6 +91,7 @@ export class UserProvisioningService {
       ...input,
       emailVerifiedAt: new Date(),
       isSuperuser: false,
+      isContentCreator: false,
     });
   }
 
@@ -103,7 +106,14 @@ export class UserProvisioningService {
       ...input,
       emailVerifiedAt: new Date(),
       isSuperuser: true,
-      profile: { firstName: null, lastName: null, phone: null },
+      isContentCreator: false,
+      profile: {
+        firstName: null,
+        lastName: null,
+        phone: null,
+        bio: null,
+        avatarUrl: null,
+      },
     });
   }
 
@@ -128,6 +138,7 @@ export class UserProvisioningService {
             passwordHash: input.passwordHash,
             emailVerifiedAt: input.emailVerifiedAt,
             isSuperuser: input.isSuperuser,
+            isContentCreator: input.isContentCreator,
           },
           manager,
         );

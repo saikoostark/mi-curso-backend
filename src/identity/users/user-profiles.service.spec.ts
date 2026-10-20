@@ -11,6 +11,8 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     firstName: 'Jane',
     lastName: 'Doe',
     phone: null,
+    bio: null,
+    avatarUrl: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -45,6 +47,8 @@ describe('UserProfilesService', () => {
       firstName: null,
       lastName: null,
       phone: null,
+      bio: null,
+      avatarUrl: null,
     });
 
     expect(create).toHaveBeenCalledWith({
@@ -52,6 +56,8 @@ describe('UserProfilesService', () => {
       firstName: null,
       lastName: null,
       phone: null,
+      bio: null,
+      avatarUrl: null,
     });
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -69,7 +75,14 @@ describe('UserProfilesService', () => {
     } as unknown as EntityManager;
 
     await service.create(
-      { userId: 'user-1', firstName: 'Jane', lastName: null, phone: null },
+      {
+        userId: 'user-1',
+        firstName: 'Jane',
+        lastName: null,
+        phone: null,
+        bio: null,
+        avatarUrl: null,
+      },
       manager,
     );
 
@@ -102,6 +115,20 @@ describe('UserProfilesService', () => {
     expect(profile.firstName).toBe('Janet');
     expect(profile.phone).toBeNull();
     expect(profile.lastName).toBe('Doe');
+    expect(save).toHaveBeenCalledWith(profile);
+  });
+
+  it('updates the public bio and external avatar URL', async () => {
+    const profile = makeProfile();
+    findOne.mockResolvedValue(profile);
+
+    await service.update('user-1', {
+      bio: 'I teach practical TypeScript.',
+      avatarUrl: 'https://cdn.example.com/avatars/jane.png',
+    });
+
+    expect(profile.bio).toBe('I teach practical TypeScript.');
+    expect(profile.avatarUrl).toBe('https://cdn.example.com/avatars/jane.png');
     expect(save).toHaveBeenCalledWith(profile);
   });
 });

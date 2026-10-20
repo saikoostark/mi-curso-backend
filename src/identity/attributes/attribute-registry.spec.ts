@@ -1,5 +1,6 @@
 import { ATTRIBUTE_REGISTRY } from './attribute-registry.js';
 import { AUDIT_ATTRIBUTES } from '../../audit/audit.attributes.js';
+import { CREATOR_REQUESTS_ATTRIBUTES } from '../creator-requests/creator-requests.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
 
@@ -8,6 +9,7 @@ describe('ATTRIBUTE_REGISTRY', () => {
     const registryKeys = ATTRIBUTE_REGISTRY.map((def) => def.key).sort();
     const manifestKeys = [
       ...Object.values(USERS_ATTRIBUTES),
+      ...Object.values(CREATOR_REQUESTS_ATTRIBUTES),
       ...Object.values(GROUPS_ATTRIBUTES),
       ...Object.values(AUDIT_ATTRIBUTES),
     ]
@@ -38,6 +40,8 @@ describe('ATTRIBUTE_REGISTRY', () => {
   it('seeds exactly the keys the parts guard against today', () => {
     expect(ATTRIBUTE_REGISTRY.map((def) => def.key).sort()).toEqual([
       'audit:read',
+      'creator_requests:read',
+      'creator_requests:review',
       'groups:create',
       'groups:delete',
       'groups:manage_attributes',

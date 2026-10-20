@@ -421,7 +421,13 @@ describe('Auth (e2e)', () => {
       const updated = await request(app.getHttpServer())
         .patch('/auth/me')
         .set(bearer(accessToken))
-        .send({ firstName: 'Jane', lastName: 'Doe', phone: '+4915112345678' })
+        .send({
+          firstName: 'Jane',
+          lastName: 'Doe',
+          phone: '+4915112345678',
+          bio: 'I teach practical TypeScript and NestJS.',
+          avatarUrl: 'https://cdn.example.com/avatars/jane.png',
+        })
         .expect(200);
       expect(updated.body.data).toMatchObject({
         email,
@@ -429,16 +435,20 @@ describe('Auth (e2e)', () => {
         firstName: 'Jane',
         lastName: 'Doe',
         phone: '+4915112345678',
+        bio: 'I teach practical TypeScript and NestJS.',
+        avatarUrl: 'https://cdn.example.com/avatars/jane.png',
       });
 
       // Blank strings clear nullable fields instead of storing whitespace.
       const cleared = await request(app.getHttpServer())
         .patch('/auth/me')
         .set(bearer(accessToken))
-        .send({ firstName: '   ', phone: null })
+        .send({ firstName: '   ', phone: null, bio: '   ', avatarUrl: null })
         .expect(200);
       expect(cleared.body.data.firstName).toBeNull();
       expect(cleared.body.data.phone).toBeNull();
+      expect(cleared.body.data.bio).toBeNull();
+      expect(cleared.body.data.avatarUrl).toBeNull();
       expect(cleared.body.data.lastName).toBe('Doe');
 
       // Self-service reads (login/me) see the same stored profile.
@@ -472,6 +482,15 @@ describe('Auth (e2e)', () => {
         .expect(400);
 
       expect(invalid.body.error.code).toBe(COMMON_ERROR_CODES.validationFailed);
+
+      const invalidAvatar = await request(app.getHttpServer())
+        .patch('/auth/me')
+        .set(bearer(accessToken))
+        .send({ avatarUrl: 'not-a-url' })
+        .expect(400);
+      expect(invalidAvatar.body.error.code).toBe(
+        COMMON_ERROR_CODES.validationFailed,
+      );
     });
   });
 

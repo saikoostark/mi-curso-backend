@@ -32,6 +32,7 @@ export interface AdminUserListOptions {
   search?: string;
   emailVerified?: boolean;
   isSuperuser?: boolean;
+  isContentCreator?: boolean;
   sort?: AdminUserSortField;
   order?: SortOrder;
 }
@@ -114,7 +115,7 @@ export class AdminUsersReadService {
     query: SelectQueryBuilder<User>,
     options: Pick<
       AdminUserListOptions,
-      'status' | 'search' | 'emailVerified' | 'isSuperuser'
+      'status' | 'search' | 'emailVerified' | 'isSuperuser' | 'isContentCreator'
     >,
   ): SelectQueryBuilder<User> {
     const status = options.status ?? 'active';
@@ -148,6 +149,12 @@ export class AdminUsersReadService {
       });
     }
 
+    if (options.isContentCreator !== undefined) {
+      query.andWhere('user.isContentCreator = :isContentCreator', {
+        isContentCreator: options.isContentCreator,
+      });
+    }
+
     return query;
   }
 
@@ -174,12 +181,15 @@ export class AdminUsersReadService {
       .addSelect('user.email', 'email')
       .addSelect('user.username', 'username')
       .addSelect('user.isSuperuser', 'isSuperuser')
+      .addSelect('user.isContentCreator', 'isContentCreator')
       .addSelect('user.emailVerifiedAt', 'emailVerifiedAt')
       .addSelect('user.deletedAt', 'deletedAt')
       .addSelect('user.createdAt', 'createdAt')
       .addSelect('profile.firstName', 'firstName')
       .addSelect('profile.lastName', 'lastName')
-      .addSelect('profile.phone', 'phone');
+      .addSelect('profile.phone', 'phone')
+      .addSelect('profile.bio', 'bio')
+      .addSelect('profile.avatarUrl', 'avatarUrl');
   }
 }
 

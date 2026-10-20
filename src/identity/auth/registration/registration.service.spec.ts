@@ -22,6 +22,8 @@ function makeUser(overrides: Partial<User> = {}): User {
     passwordHash: 'stored-hash',
     emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
     isSuperuser: false,
+    isContentCreator: false,
+    passwordResetRequired: false,
     createdAt: new Date('2026-01-01T00:00:00Z'),
     updatedAt: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
@@ -106,6 +108,8 @@ describe('RegistrationService', () => {
           firstName: null,
           lastName: null,
           phone: null,
+          bio: null,
+          avatarUrl: null,
         },
       });
       expect(verification.sendVerificationTo).toHaveBeenCalledWith(

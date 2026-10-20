@@ -14,6 +14,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     passwordHash: 'stored-hash',
     emailVerifiedAt: null,
     isSuperuser: false,
+    isContentCreator: false,
     passwordResetRequired: false,
     deletedAt: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -30,6 +31,8 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     firstName: 'Jane',
     lastName: 'Doe',
     phone: null,
+    bio: null,
+    avatarUrl: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -64,7 +67,13 @@ describe('UserProvisioningService', () => {
       email: 'jane@example.com',
       username: 'janedoe',
       passwordHash: 'hash',
-      profile: { firstName: 'Jane', lastName: 'Doe', phone: null },
+      profile: {
+        firstName: 'Jane',
+        lastName: 'Doe',
+        phone: null,
+        bio: null,
+        avatarUrl: null,
+      },
     });
 
     expect(transaction).toHaveBeenCalledTimes(1);
@@ -75,6 +84,7 @@ describe('UserProvisioningService', () => {
         passwordHash: 'hash',
         emailVerifiedAt: null,
         isSuperuser: false,
+        isContentCreator: false,
       },
       expect.anything(),
     );
@@ -84,6 +94,8 @@ describe('UserProvisioningService', () => {
         firstName: 'Jane',
         lastName: 'Doe',
         phone: null,
+        bio: null,
+        avatarUrl: null,
       },
       expect.anything(),
     );
@@ -96,13 +108,20 @@ describe('UserProvisioningService', () => {
       email: 'jane@example.com',
       username: 'janedoe',
       passwordHash: 'hash',
-      profile: { firstName: null, lastName: null, phone: null },
+      profile: {
+        firstName: null,
+        lastName: null,
+        phone: null,
+        bio: null,
+        avatarUrl: null,
+      },
     });
 
     expect(createRecord).toHaveBeenCalledWith(
       expect.objectContaining({
         emailVerifiedAt: expect.any(Date),
         isSuperuser: false,
+        isContentCreator: false,
       }),
       expect.anything(),
     );
@@ -119,6 +138,7 @@ describe('UserProvisioningService', () => {
       expect.objectContaining({
         emailVerifiedAt: expect.any(Date),
         isSuperuser: true,
+        isContentCreator: false,
       }),
       expect.anything(),
     );
@@ -128,6 +148,8 @@ describe('UserProvisioningService', () => {
         firstName: null,
         lastName: null,
         phone: null,
+        bio: null,
+        avatarUrl: null,
       },
       expect.anything(),
     );
@@ -141,7 +163,13 @@ describe('UserProvisioningService', () => {
         email: 'jane@example.com',
         username: 'janedoe',
         passwordHash: 'hash',
-        profile: { firstName: null, lastName: null, phone: null },
+        profile: {
+          firstName: null,
+          lastName: null,
+          phone: null,
+          bio: null,
+          avatarUrl: null,
+        },
       }),
     ).rejects.toThrow('profile insert failed');
   });

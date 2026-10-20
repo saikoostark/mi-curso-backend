@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsUrl,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { trimOrNull } from '../../../identity/users/user.util.js';
 
 /** Trims the value and turns a blank string into `null`. */
@@ -9,8 +15,8 @@ const trim = ({ value }: { value: unknown }): string | null | undefined =>
 /**
  * Profile-field part of `PATCH /users/:id`.
  *
- * Omitted fields stay untouched; all three may be sent as `null` (or blank) to
- * clear them (`user_profiles` columns are nullable).
+ * Omitted fields stay untouched; all fields may be sent as `null` (or blank)
+ * to clear them (`user_profiles` columns are nullable).
  */
 export class UpdateUserProfileDto {
   @Transform(trim)
@@ -31,4 +37,19 @@ export class UpdateUserProfileDto {
     message: 'phone must be a valid phone number (E.164-like)',
   })
   phone?: string | null;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  bio?: string | null;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsUrl(
+    { require_protocol: true, protocols: ['http', 'https'] },
+    { message: 'avatarUrl must be a valid http(s) URL' },
+  )
+  @MaxLength(2048)
+  avatarUrl?: string | null;
 }

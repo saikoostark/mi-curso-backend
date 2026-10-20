@@ -8,14 +8,15 @@ import { TOKEN_ERRORS } from '../token/token.error-codes.js';
 /**
  * The authenticated caller, attached to the request by `JwtAuthGuard`.
  *
- * `isSuperuser` is loaded from the account on every request so guards can
- * bypass attribute checks without another lookup. `jti`/`accessExpiresAtMs`
- * identify the exact access token, which targeted session endpoints need to
- * denylist it.
+ * `isSuperuser` and `isContentCreator` are loaded from the account on every
+ * request so guards and course policies see the current flags without another
+ * lookup. `jti`/`accessExpiresAtMs` identify the exact access token, which
+ * targeted session endpoints need to denylist it.
  */
 export interface AuthenticatedUser {
   id: string;
   isSuperuser: boolean;
+  isContentCreator: boolean;
   /** `jti` of the access token that authenticated this request. */
   jti: string;
   /** Millisecond expiry of that access token. */

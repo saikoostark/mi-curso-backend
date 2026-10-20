@@ -76,7 +76,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'List users',
     description:
-      'Offset-paged with optional account-state/search/verification/superuser filters and whitelisted sorting; the id tie-breaker keeps paging stable.',
+      'Offset-paged with optional account-state/search/verification/superuser/content-creator filters and whitelisted sorting; the id tie-breaker keeps paging stable.',
   })
   @ApiOkResponse({ type: UserListResponseDto })
   @UseGuards(CanReadUsers)
@@ -90,6 +90,7 @@ export class UsersController {
       search: query.search,
       emailVerified: query.emailVerified,
       isSuperuser: query.isSuperuser,
+      isContentCreator: query.isContentCreator,
       sort: query.sort,
       order: query.order,
     });
@@ -161,7 +162,13 @@ export class UsersController {
       actor,
       id,
       { email: dto.email, username: dto.username },
-      { firstName: dto.firstName, lastName: dto.lastName, phone: dto.phone },
+      {
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        phone: dto.phone,
+        bio: dto.bio,
+        avatarUrl: dto.avatarUrl,
+      },
     );
   }
 

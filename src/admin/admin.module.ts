@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AdminAttributesModule } from './attributes/admin-attributes.module.js';
 import { AdminAuditModule } from './audit/admin-audit.module.js';
+import { AdminCreatorRequestsModule } from './creator-requests/admin-creator-requests.module.js';
 import { AdminGroupsModule } from './groups/admin-groups.module.js';
 import { AdminUsersModule } from './users/admin-users.module.js';
 
@@ -17,6 +18,7 @@ import { AdminUsersModule } from './users/admin-users.module.js';
   imports: [
     AdminAttributesModule,
     AdminAuditModule,
+    AdminCreatorRequestsModule,
     AdminGroupsModule,
     AdminUsersModule,
   ],

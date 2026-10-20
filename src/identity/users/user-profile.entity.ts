@@ -51,6 +51,14 @@ export class UserProfile {
   @Column({ type: 'varchar', length: 20, nullable: true })
   phone: string | null;
 
+  /** Public author biography; `null` when the user has not written one. */
+  @Column({ type: 'text', nullable: true })
+  bio: string | null;
+
+  /** Public avatar URL; media uploads are out of scope, so this is external. */
+  @Column({ type: 'varchar', length: 2048, nullable: true })
+  avatarUrl: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

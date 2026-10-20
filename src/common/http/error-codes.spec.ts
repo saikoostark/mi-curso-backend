@@ -2,6 +2,7 @@ import { GROUP_ERRORS } from '../../admin/groups/groups.error-codes.js';
 import { ADMIN_USER_ERRORS } from '../../admin/users/users.error-codes.js';
 import { ATTRIBUTE_ERRORS } from '../../identity/attributes/attributes.error-codes.js';
 import { AUTH_ERRORS } from '../../identity/auth/auth.error-codes.js';
+import { CREATOR_REQUEST_ERRORS } from '../../identity/creator-requests/creator-requests.error-codes.js';
 import { PASSWORD_ERRORS } from '../../identity/password/password.error-codes.js';
 import { TOKEN_ERRORS } from '../../identity/token/token.error-codes.js';
 import { USER_ERRORS } from '../../identity/users/users.error-codes.js';
@@ -20,6 +21,7 @@ const CODE_GROUPS = {
   auth: Object.values(AUTH_ERRORS),
   token: Object.values(TOKEN_ERRORS),
   attributes: Object.values(ATTRIBUTE_ERRORS),
+  creatorRequest: Object.values(CREATOR_REQUEST_ERRORS),
   adminUser: Object.values(ADMIN_USER_ERRORS),
   group: Object.values(GROUP_ERRORS),
 };

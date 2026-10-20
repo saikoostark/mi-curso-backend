@@ -10,6 +10,9 @@ import { UserAttribute } from './attributes/user-attribute.entity.js';
 import { AccountController } from './auth/account/account.controller.js';
 import { AccountDeletionService } from './auth/account/account-deletion.service.js';
 import { AccountService } from './auth/account/account.service.js';
+import { CreatorRequest } from './creator-requests/creator-request.entity.js';
+import { CreatorRequestsController } from './creator-requests/creator-requests.controller.js';
+import { CreatorRequestsService } from './creator-requests/creator-requests.service.js';
 import { EmailChangeController } from './auth/account/email-change.controller.js';
 import { EmailChangeService } from './auth/account/email-change.service.js';
 import { EmailChangeRequest } from './auth/account/entities/email-change-request.entity.js';
@@ -75,6 +78,7 @@ import { UsersService } from './users/users.service.js';
       AuthToken,
       RefreshToken,
       EmailChangeRequest,
+      CreatorRequest,
       Attribute,
       UserAttribute,
       Group,
@@ -93,6 +97,7 @@ import { UsersService } from './users/users.service.js';
   ],
   controllers: [
     AccountController,
+    CreatorRequestsController,
     EmailChangeController,
     RecoveryController,
     RegistrationController,
@@ -105,6 +110,7 @@ import { UsersService } from './users/users.service.js';
     AttributesService,
     AuthMailerService,
     AuthTokenService,
+    CreatorRequestsService,
     EmailChangeService,
     EmailVerificationService,
     JwtAuthGuard,

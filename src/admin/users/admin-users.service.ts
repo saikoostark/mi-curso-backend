@@ -145,6 +145,8 @@ export class AdminUsersService {
         firstName: input.firstName,
         lastName: input.lastName,
         phone: input.phone,
+        bio: null,
+        avatarUrl: null,
       },
     });
 
@@ -446,6 +448,8 @@ function hasProfileChanges(changes: UpdateUserProfileChanges): boolean {
   return (
     changes.firstName !== undefined ||
     changes.lastName !== undefined ||
-    changes.phone !== undefined
+    changes.phone !== undefined ||
+    changes.bio !== undefined ||
+    changes.avatarUrl !== undefined
   );
 }

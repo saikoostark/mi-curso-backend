@@ -90,6 +90,8 @@ export class RegistrationService {
         firstName: dto.firstName ?? null,
         lastName: dto.lastName ?? null,
         phone: dto.phone ?? null,
+        bio: null,
+        avatarUrl: null,
       },
     });
 
