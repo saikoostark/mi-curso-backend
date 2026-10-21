@@ -1,0 +1,181 @@
+import { ApiProperty } from '@nestjs/swagger';
+import type { CourseStatus, CourseVisibility } from './course.entity.js';
+
+/** Public summary of the course owner; never includes contact or credentials. */
+export class CourseOwnerView {
+  @ApiProperty({
+    format: 'uuid',
+    example: '8f1a1e2a-2a5b-4f0e-9f1a-2a5b4f0e9f1a',
+  })
+  id: string;
+
+  @ApiProperty({ example: 'janedoe' })
+  username: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Jane' })
+  firstName: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Doe' })
+  lastName: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Backend instructor.' })
+  bio: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'https://cdn.example.com/avatars/jane.png',
+  })
+  avatarUrl: string | null;
+}
+
+/** A catalog node attached to a course. */
+export class CourseCatalogView {
+  @ApiProperty({
+    format: 'uuid',
+    example: '6f1a1e2a-2a5b-4f0e-9f1a-2a5b4f0e9f1a',
+  })
+  id: string;
+
+  @ApiProperty({ example: 'Backend development' })
+  name: string;
+
+  @ApiProperty({ example: 'backend-development' })
+  slug: string;
+
+  @ApiProperty({ format: 'uuid', nullable: true, example: null })
+  parentId: string | null;
+}
+
+/**
+ * Public course representation.
+ *
+ * Drafts and private courses are only returned to their owner or a superuser;
+ * the read service itself does not enforce that visibility, so callers must go
+ * through `CoursesService.findVisible` for the public route.
+ */
+export class CourseView {
+  @ApiProperty({
+    format: 'uuid',
+    example: '1f1a1e2a-2a5b-4f0e-9f1a-2a5b4f0e9f1a',
+  })
+  id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    example: '8f1a1e2a-2a5b-4f0e-9f1a-2a5b4f0e9f1a',
+  })
+  ownerId: string;
+
+  @ApiProperty({ type: CourseOwnerView })
+  owner: CourseOwnerView;
+
+  @ApiProperty({ example: 'Practical NestJS APIs' })
+  title: string;
+
+  @ApiProperty({ example: 'practical-nestjs-apis' })
+  slug: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Build production-ready APIs with NestJS and Postgres.',
+  })
+  description: string | null;
+
+  @ApiProperty({ example: 4900, description: 'Price in USD cents.' })
+  priceCents: number;
+
+  @ApiProperty({ enum: ['public', 'private'], example: 'public' })
+  visibility: CourseVisibility;
+
+  @ApiProperty({
+    enum: ['draft', 'published', 'archived'],
+    example: 'published',
+  })
+  status: CourseStatus;
+
+  @ApiProperty({ example: 12, description: 'Denormalized enrollment count.' })
+  enrollmentCount: number;
+
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    example: '2026-01-01T00:00:00.000Z',
+  })
+  publishedAt: string | null;
+
+  @ApiProperty({ format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
+  createdAt: string;
+
+  @ApiProperty({ format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
+  updatedAt: string;
+
+  @ApiProperty({
+    type: [CourseCatalogView],
+    description: 'Every attached catalog node, ordered by name.',
+  })
+  catalogs: CourseCatalogView[];
+}
+
+/** Raw joined row produced by `CoursesReadService`. */
+export interface CourseViewRow {
+  id: string;
+  ownerId: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  priceCents: number;
+  visibility: CourseVisibility;
+  status: CourseStatus;
+  enrollmentCount: number;
+  publishedAt: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  ownerUsername: string;
+  ownerFirstName: string | null;
+  ownerLastName: string | null;
+  ownerBio: string | null;
+  ownerAvatarUrl: string | null;
+}
+
+/**
+ * Maps a joined read projection to the public course view.
+ *
+ * @param row - Raw row joining courses, users and user_profiles.
+ * @param catalogs - Attached catalog nodes, already ordered.
+ * @returns The course view.
+ */
+export function toCourseViewFromRow(
+  row: CourseViewRow,
+  catalogs: CourseCatalogView[],
+): CourseView {
+  return {
+    id: row.id,
+    ownerId: row.ownerId,
+    owner: {
+      id: row.ownerId,
+      username: row.ownerUsername,
+      firstName: row.ownerFirstName,
+      lastName: row.ownerLastName,
+      bio: row.ownerBio,
+      avatarUrl: row.ownerAvatarUrl,
+    },
+    title: row.title,
+    slug: row.slug,
+    description: row.description,
+    priceCents: row.priceCents,
+    visibility: row.visibility,
+    status: row.status,
+    enrollmentCount: row.enrollmentCount,
+    publishedAt: toIso(row.publishedAt),
+    createdAt: toIso(row.createdAt) as string,
+    updatedAt: toIso(row.updatedAt) as string,
+    catalogs,
+  };
+}
+
+/** Converts a date column value to its ISO representation. */
+function toIso(value: Date | string | null): string | null {
+  return value === null ? null : new Date(value).toISOString();
+}

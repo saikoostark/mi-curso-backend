@@ -12,9 +12,11 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
  * Authenticates a bearer token when one is present, but never rejects the
  * request for a missing or invalid one.
  *
- * Used only by `POST /auth/logout/current`, which also accepts the httpOnly
- * refresh cookie as its credential. The handler must therefore treat
- * `request.user` as optional and validate the alternative itself.
+ * Used by `POST /auth/logout/current`, which also accepts the httpOnly refresh
+ * cookie as its credential, and by `GET /courses/:id`, where an anonymous
+ * caller may read a published public course while an authenticated owner or
+ * superuser may preview any state. Handlers must treat `request.user` as
+ * optional and validate any alternative credential themselves.
  */
 @Injectable()
 export class OptionalJwtAuthGuard extends JwtAuthGuard {

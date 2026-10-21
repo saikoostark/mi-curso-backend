@@ -1,5 +1,7 @@
 import { GROUP_ERRORS } from '../../admin/groups/groups.error-codes.js';
 import { ADMIN_USER_ERRORS } from '../../admin/users/users.error-codes.js';
+import { CATALOG_ERRORS } from '../../courses/catalogs/catalogs.error-codes.js';
+import { COURSE_ERRORS } from '../../courses/courses.error-codes.js';
 import { ATTRIBUTE_ERRORS } from '../../identity/attributes/attributes.error-codes.js';
 import { AUTH_ERRORS } from '../../identity/auth/auth.error-codes.js';
 import { CREATOR_REQUEST_ERRORS } from '../../identity/creator-requests/creator-requests.error-codes.js';
@@ -24,6 +26,8 @@ const CODE_GROUPS = {
   creatorRequest: Object.values(CREATOR_REQUEST_ERRORS),
   adminUser: Object.values(ADMIN_USER_ERRORS),
   group: Object.values(GROUP_ERRORS),
+  course: Object.values(COURSE_ERRORS),
+  catalog: Object.values(CATALOG_ERRORS),
 };
 
 describe('API error codes', () => {

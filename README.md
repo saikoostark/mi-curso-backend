@@ -5,9 +5,9 @@ identity, authorization, administration, audit and operational foundation for
 the product.
 
 The current milestone covers accounts and authentication, attribute/group-based
-authorization, creator onboarding, admin management, audit logging, caching,
-rate limiting and health/metrics endpoints. Course catalog, lessons and
-enrollment modules are the next domain layer.
+authorization, creator onboarding, nested catalogs and the course core, admin
+management, audit logging, caching, rate limiting and health/metrics endpoints.
+Search, commerce and enrollment modules are the next domain layers.
 
 ## Stack
 
@@ -56,6 +56,22 @@ enrollment modules are the next domain layer.
 - Admin group management: CRUD, membership and group attributes.
 - Paginated user and audit-log listings with filters and whitelisted sorting.
 - Search indexes backed by PostgreSQL `pg_trgm`.
+
+### Courses and catalogs
+
+- Nested catalog tree with globally unique slugs and reorder-free name ordering.
+- Public catalog browsing at `/catalogs`; the tree is cached in Redis and
+  invalidated by every catalog mutation.
+- Content creators create and manage their own courses; regular users receive
+  `403 content_creator_required`.
+- Courses carry a USD price in integer cents, public/private visibility,
+  draft/published/archived lifecycle, a denormalized enrollment count and any
+  number of catalog attachments.
+- Published public courses are readable anonymously; drafts, private and
+  archived courses are owner-only until later discovery phases.
+- Admin course and catalog management uses separate `/admin/courses` and
+  `/admin/catalogs` surfaces with concrete capabilities.
+- Soft-deleted courses release their slug for reuse and detach catalog links.
 
 ### Operations
 
@@ -299,6 +315,24 @@ refresh token lives in an `httpOnly`, `SameSite=Strict` cookie scoped to
 the old one; reusing a rotated token is treated as theft and revokes all of the
 user's sessions.
 
+### Courses and catalogs
+
+| Method   | Path            | Access                         | Description                                                        |
+| -------- | --------------- | ------------------------------ | ------------------------------------------------------------------ |
+| `GET`    | `/catalogs`     | Public                         | Nested public catalog tree (cached)                                |
+| `GET`    | `/courses/:id`  | Public / optional bearer       | Published public course; owners/superusers may preview any state   |
+| `GET`    | `/courses/mine` | Bearer                         | Paginated list of the caller's courses, including drafts/archives  |
+| `POST`   | `/courses`      | Bearer + content creator       | Create a draft owned by the caller                                 |
+| `PATCH`  | `/courses/:id`  | Bearer + content creator + owner | Update title, slug, description, price, visibility, status, catalogs |
+| `DELETE` | `/courses/:id`  | Bearer + content creator + owner | Soft-delete the course and detach its catalog links                |
+
+Course creation returns a `draft`; set `status: "published"` through `PATCH` to
+make a public course discoverable. Prices are integer USD cents. `catalogIds`
+is a list of existing catalog node ids; sending it on update replaces the full
+set. List endpoints support `page`, `limit`, `status`, `visibility`, `search`,
+`sort=createdAt|updatedAt|title|priceCents|enrollmentCount` and
+`order=asc|desc`.
+
 ### Administration
 
 All routes require a bearer access token. User and group management routes
@@ -319,6 +353,16 @@ any authenticated user, and superusers bypass individual checks.
 | `GET`            | `/creator-requests/:id`       | `creator_requests:read`         | Read one creator request          |
 | `POST`           | `/creator-requests/:id/approve` | `creator_requests:review`     | Approve and grant the flag        |
 | `POST`           | `/creator-requests/:id/reject`  | `creator_requests:review`     | Reject with an optional reason    |
+| `GET`            | `/admin/courses`              | `courses:read`                  | Paginated course management list  |
+| `GET`            | `/admin/courses/:id`          | `courses:read`                  | Read any course                   |
+| `POST`           | `/admin/courses`              | `courses:create`                | Create a draft for a creator      |
+| `PATCH`          | `/admin/courses/:id`          | `courses:update`                | Update any course                 |
+| `DELETE`         | `/admin/courses/:id`          | `courses:delete`                | Soft-delete any course            |
+| `GET`            | `/admin/catalogs`             | `catalogs:read`                 | Flat catalog management list      |
+| `GET`            | `/admin/catalogs/:id`         | `catalogs:read`                 | Read one catalog                  |
+| `POST`           | `/admin/catalogs`             | `catalogs:create`               | Create a catalog node             |
+| `PATCH`          | `/admin/catalogs/:id`         | `catalogs:update`               | Update or move a catalog node     |
+| `DELETE`         | `/admin/catalogs/:id`         | `catalogs:delete`               | Delete an empty, unused catalog   |
 | `GET` / `POST`   | `/groups`                     | `groups:read` / `groups:create` | List/create groups                |
 | `GET`            | `/groups/:id`                 | `groups:read`                   | Read a group                      |
 | `PATCH`          | `/groups/:id`                 | `groups:update`                 | Update a group                    |
@@ -332,8 +376,10 @@ any authenticated user, and superusers bypass individual checks.
 `emailVerified`, `isSuperuser`, `isContentCreator`,
 `sort=createdAt|email|username` and `order=asc|desc`. `GET /creator-requests`
 defaults to pending applications and accepts `status=all` for decided history.
-`GET /audit-logs` supports filters for action, actor, target, success and date
-range.
+`GET /admin/courses` adds `ownerId`, `catalogId`, `status`, `visibility`,
+`search` and whitelisted sorting. `GET /audit-logs` supports filters for action,
+actor, target, success and date range. The catalog now contains 22 concrete
+attributes, including the eight course/catalog management keys.
 
 ### Operations
 
@@ -384,6 +430,7 @@ src/
   audit/        Append-only audit entity, service and global interceptor
   cache/        CacheService port and Redis adapter
   common/       Response envelope, pagination, errors and Swagger setup
+  courses/      Course core, nested catalogs and their capability manifests
   database/     TypeORM options, migrations and CLI scripts
   email/        EmailService port and file-outbox adapter
   health/       Liveness, readiness and metrics endpoints
@@ -396,8 +443,10 @@ Key boundaries:
 
 - `identity/` owns authentication, account/profile primitives and the shared
   authorization engine.
-- `admin/` owns management use cases; it composes `IdentityModule` and never
-  flows back into it.
+- `courses/` owns the course lifecycle, catalog tree and their read projections;
+  it never depends on `admin/`.
+- `admin/` owns management use cases; it composes `IdentityModule` and
+  `CoursesModule` and never flows back into them.
 - `audit/` is global and records every mutating request without storing bodies,
   query strings or cookies.
 - `common/` contains only genuinely cross-module HTTP/Swagger utilities.
@@ -456,11 +505,13 @@ Production checklist:
 ## Current scope
 
 Implemented: identity and sessions, authorization and admin management, creator
-onboarding, audit trail, Redis-backed rate limiting, email
-verification/recovery/change, Swagger, health, readiness and metrics.
+onboarding, nested catalogs and course management, audit trail, Redis-backed
+rate limiting and catalog caching, email verification/recovery/change, Swagger,
+health, readiness and metrics.
 
-Not yet implemented: course catalog, lessons and enrollment domains; MFA;
-breached-password checks; a production email provider.
+Not yet implemented: public course search/discovery, lessons and enrollment,
+commerce (wallet, coupons, gift codes), collaborators/private links, Elasticsearch,
+MFA; breached-password checks; a production email provider.
 
 ## License
 

@@ -148,6 +148,7 @@ import { UsersService } from './users/users.service.js';
     AccessTokenService,
     AuthTokenService,
     RevocationService,
+    OptionalJwtAuthGuard,
   ],
 })
 export class IdentityModule {}

@@ -1,5 +1,7 @@
 import { ATTRIBUTE_REGISTRY } from './attribute-registry.js';
 import { AUDIT_ATTRIBUTES } from '../../audit/audit.attributes.js';
+import { CATALOGS_ATTRIBUTES } from '../../courses/catalogs/catalogs.attributes.js';
+import { COURSES_ATTRIBUTES } from '../../courses/courses.attributes.js';
 import { CREATOR_REQUESTS_ATTRIBUTES } from '../creator-requests/creator-requests.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
@@ -11,6 +13,8 @@ describe('ATTRIBUTE_REGISTRY', () => {
       ...Object.values(USERS_ATTRIBUTES),
       ...Object.values(CREATOR_REQUESTS_ATTRIBUTES),
       ...Object.values(GROUPS_ATTRIBUTES),
+      ...Object.values(CATALOGS_ATTRIBUTES),
+      ...Object.values(COURSES_ATTRIBUTES),
       ...Object.values(AUDIT_ATTRIBUTES),
     ]
       .map((def) => def.key)
@@ -40,6 +44,14 @@ describe('ATTRIBUTE_REGISTRY', () => {
   it('seeds exactly the keys the parts guard against today', () => {
     expect(ATTRIBUTE_REGISTRY.map((def) => def.key).sort()).toEqual([
       'audit:read',
+      'catalogs:create',
+      'catalogs:delete',
+      'catalogs:read',
+      'catalogs:update',
+      'courses:create',
+      'courses:delete',
+      'courses:read',
+      'courses:update',
       'creator_requests:read',
       'creator_requests:review',
       'groups:create',
