@@ -22,7 +22,7 @@
     "db:migration:run": "node --env-file=.env --import tsx ./node_modules/typeorm/cli.js migration:run -d ./src/database/data-source.ts",
     "db:migration:revert": "node --env-file=.env --import tsx ./node_modules/typeorm/cli.js migration:revert -d ./src/database/data-source.ts",
     "db:migration:attributes": "node --env-file=.env --import tsx src/database/scripts/generate-attributes-migration.ts",
-    "create-superuser": "node --env-file=.env --import tsx src/database/scripts/create-superuser.ts",
+    "create-superuser": "node --env-file=.env dist/database/scripts/create-superuser.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

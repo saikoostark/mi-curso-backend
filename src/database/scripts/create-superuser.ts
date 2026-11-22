@@ -70,7 +70,12 @@ async function main(): Promise<void> {
       whitelist: true,
       forbidNonWhitelisted: true,
     });
-    const problems = formatValidationErrors(validationErrors);
+    // `validatePasswordPolicy` (run below) covers every password constraint
+    // the DTO has, with human-readable messages; dropping the DTO's `password`
+    // errors here keeps each violation reported exactly once.
+    const problems = formatValidationErrors(
+      validationErrors.filter((error) => error.property !== 'password'),
+    );
 
     if (dto.password !== dto.passwordConfirm) {
       problems.push('Passwords do not match.');
