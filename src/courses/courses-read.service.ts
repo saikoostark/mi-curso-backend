@@ -17,7 +17,12 @@ import { Catalog } from './catalogs/catalog.entity.js';
 
 /** Sortable course columns, restricted to a fixed safe map. */
 export type CourseSortField =
-  'createdAt' | 'updatedAt' | 'title' | 'priceCents' | 'enrollmentCount';
+  | 'createdAt'
+  | 'updatedAt'
+  | 'publishedAt'
+  | 'title'
+  | 'priceCents'
+  | 'enrollmentCount';
 
 /** Sort direction. */
 export type CourseSortOrder = 'asc' | 'desc';
@@ -41,6 +46,16 @@ export interface CoursePage {
   total: number;
 }
 
+/** Filters and paging for the public course discovery list. */
+export interface PublicCourseListOptions {
+  offset: number;
+  limit: number;
+  catalogId?: string;
+  search?: string;
+  sort?: CourseSortField;
+  order?: CourseSortOrder;
+}
+
 /** Raw catalog row joined to its course. */
 interface CourseCatalogRow {
   courseId: string;
@@ -54,6 +69,7 @@ interface CourseCatalogRow {
 const SORT_COLUMNS: Record<CourseSortField, string> = {
   createdAt: 'course.createdAt',
   updatedAt: 'course.updatedAt',
+  publishedAt: 'course.publishedAt',
   title: 'course.title',
   priceCents: 'course.priceCents',
   enrollmentCount: 'course.enrollmentCount',
@@ -121,6 +137,84 @@ export class CoursesReadService {
       ),
       total,
     };
+  }
+
+  /**
+   * Lists published, public courses for anonymous discovery.
+   *
+   * Unlike the owner/admin lists, the status and visibility are hard-wired to
+   * `published` + `public`, and a `catalogId` filter includes every descendant
+   * node so browsing a parent category surfaces its children's courses too.
+   *
+   * @param options - Filters, sort and offset pagination.
+   * @returns The page rows and total matching count.
+   */
+  async listPublic(options: PublicCourseListOptions): Promise<CoursePage> {
+    const order = options.order ?? 'desc';
+    const sort = options.sort ?? 'publishedAt';
+    const query = this.applyPublicFilters(this.readQuery(), options)
+      .orderBy(SORT_COLUMNS[sort], order.toUpperCase() as 'ASC' | 'DESC')
+      .addOrderBy('course.id', 'DESC')
+      .offset(options.offset)
+      .limit(options.limit);
+
+    const [rows, total] = await Promise.all([
+      query.getRawMany<CourseViewRow>(),
+      this.applyPublicFilters(this.readQuery(), options).getCount(),
+    ]);
+
+    const catalogs = await this.catalogsForCourses(rows.map((row) => row.id));
+
+    return {
+      items: rows.map((row) =>
+        toCourseViewFromRow(row, catalogs.get(row.id) ?? []),
+      ),
+      total,
+    };
+  }
+
+  /**
+   * Applies the fixed public-discovery filters to a shared projection.
+   *
+   * @param query - Base query.
+   * @param options - Public list options.
+   * @returns The same query, for chaining.
+   */
+  private applyPublicFilters(
+    query: SelectQueryBuilder<Course>,
+    options: PublicCourseListOptions,
+  ): SelectQueryBuilder<Course> {
+    query
+      .andWhere("course.status = 'published'")
+      .andWhere("course.visibility = 'public'");
+
+    if (options.catalogId) {
+      query.andWhere(
+        'EXISTS (SELECT 1 FROM "course_catalogs" link_filter' +
+          ' WHERE link_filter."courseId" = course.id' +
+          ' AND link_filter."catalogId" IN (' +
+          '   WITH RECURSIVE catalog_tree AS (' +
+          '     SELECT id FROM catalogs WHERE id = :catalogId' +
+          '     UNION ALL' +
+          '     SELECT c.id FROM catalogs c' +
+          '     INNER JOIN catalog_tree t ON c."parentId" = t.id' +
+          '   )' +
+          '   SELECT id FROM catalog_tree' +
+          ' ))',
+        { catalogId: options.catalogId },
+      );
+    }
+
+    if (options.search) {
+      query.andWhere(
+        `(course.title ILIKE :search ESCAPE '\\'` +
+          ` OR course.slug ILIKE :search ESCAPE '\\'` +
+          ` OR owner.username ILIKE :search ESCAPE '\\')`,
+        { search: `%${escapeLike(options.search)}%` },
+      );
+    }
+
+    return query;
   }
 
   /**

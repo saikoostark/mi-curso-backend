@@ -234,7 +234,7 @@ export class ListCoursesQueryDto extends PaginationQueryDto {
     enum: ['createdAt', 'updatedAt', 'title', 'priceCents', 'enrollmentCount'],
     default: 'createdAt',
   })
-  @Transform(normalizeFilter)
+  @Transform(trim)
   @IsOptional()
   @IsIn(['createdAt', 'updatedAt', 'title', 'priceCents', 'enrollmentCount'])
   sort?:
@@ -275,4 +275,57 @@ export class AdminCreateCourseDto extends CreateCourseDto {
   })
   @IsUUID('4')
   ownerId: string;
+}
+
+/** Public course discovery sort fields, including the publication timestamp. */
+const PUBLIC_COURSE_SORT_FIELDS = [
+  'publishedAt',
+  'createdAt',
+  'updatedAt',
+  'title',
+  'priceCents',
+  'enrollmentCount',
+] as const;
+
+/**
+ * Filters and paging for `GET /courses`, the anonymous discovery list.
+ *
+ * Only published public courses are returned; there is deliberately no status
+ * or visibility filter. `catalogId` includes descendant nodes.
+ */
+export class ListPublicCoursesQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Only courses attached to this catalog node or one of its descendants.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  catalogId?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: 'Case-insensitive partial match on title, slug or author.',
+  })
+  @Transform(trimNullable)
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
+
+  @ApiPropertyOptional({
+    enum: PUBLIC_COURSE_SORT_FIELDS,
+    default: 'publishedAt',
+    description: 'Sort column (whitelisted).',
+  })
+  @Transform(trim)
+  @IsOptional()
+  @IsIn([...PUBLIC_COURSE_SORT_FIELDS])
+  sort?: (typeof PUBLIC_COURSE_SORT_FIELDS)[number] = 'publishedAt';
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
+  @Transform(normalizeFilter)
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  order?: 'asc' | 'desc' = 'desc';
 }

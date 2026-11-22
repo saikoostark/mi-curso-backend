@@ -35,6 +35,7 @@ import {
 import {
   CreateCourseDto,
   ListCoursesQueryDto,
+  ListPublicCoursesQueryDto,
   UpdateCourseDto,
 } from './dto/course.dto.js';
 import { CoursesService } from './courses.service.js';
@@ -73,6 +74,34 @@ export class CoursesController {
       limit: query.limit,
       status: query.status,
       visibility: query.visibility,
+      search: query.search,
+      sort: query.sort,
+      order: query.order,
+    });
+
+    return paginated(
+      items,
+      buildPaginationMeta(query.page, query.limit, total),
+    );
+  }
+
+  /**
+   * Lists published public courses for anonymous discovery.
+   *
+   * @param query - Filters, sort and paging.
+   */
+  @Get()
+  @ApiOperation({
+    summary: 'List published public courses',
+    description:
+      'Discovery feed of published public courses; a catalogId filter includes descendant nodes.',
+  })
+  @ApiOkResponse({ type: CourseListResponseDto })
+  async list(@Query() query: ListPublicCoursesQueryDto) {
+    const { items, total } = await this.courses.listPublic({
+      offset: (query.page - 1) * query.limit,
+      limit: query.limit,
+      catalogId: query.catalogId,
       search: query.search,
       sort: query.sort,
       order: query.order,

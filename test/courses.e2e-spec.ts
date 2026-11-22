@@ -379,6 +379,123 @@ describe('Courses (e2e)', () => {
     expect(ownerNotCreator.body.error.code).toBe(COURSE_ERRORS.ownerNotCreator);
   });
 
+  it('lists only published public courses for anonymous discovery', async () => {
+    const parent = await createCatalog(app, adminToken, {
+      name: 'Development',
+      slug: 'development',
+    });
+    const child = await createCatalog(app, adminToken, {
+      name: 'Backend',
+      slug: 'backend',
+      parentId: parent.id,
+    });
+    const sibling = await createCatalog(app, adminToken, {
+      name: 'Design',
+      slug: 'design',
+    });
+
+    const publishedChild = await createOwnCourse(app, creatorToken, {
+      title: 'NestJS APIs',
+      slug: 'nestjs-apis',
+      catalogIds: [child.id],
+    });
+    await request(app.getHttpServer())
+      .patch(`/courses/${publishedChild.id}`)
+      .set(bearer(creatorToken))
+      .send({ status: 'published' })
+      .expect(200);
+
+    const publishedSibling = await createOwnCourse(app, creatorToken, {
+      title: 'Design Basics',
+      slug: 'design-basics',
+      catalogIds: [sibling.id],
+    });
+    await request(app.getHttpServer())
+      .patch(`/courses/${publishedSibling.id}`)
+      .set(bearer(creatorToken))
+      .send({ status: 'published' })
+      .expect(200);
+
+    // Drafts, private courses and archives stay out of discovery.
+    await createOwnCourse(app, creatorToken, {
+      title: 'Hidden Draft',
+      slug: 'hidden-draft',
+    });
+    const privateCourse = await createOwnCourse(app, creatorToken, {
+      title: 'Private Course',
+      slug: 'private-course',
+      visibility: 'private',
+    });
+    await request(app.getHttpServer())
+      .patch(`/courses/${privateCourse.id}`)
+      .set(bearer(creatorToken))
+      .send({ status: 'published' })
+      .expect(200);
+    const archived = await createOwnCourse(app, creatorToken, {
+      title: 'Archived Course',
+      slug: 'archived-course',
+    });
+    await request(app.getHttpServer())
+      .patch(`/courses/${archived.id}`)
+      .set(bearer(creatorToken))
+      .send({ status: 'published' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/courses/${archived.id}`)
+      .set(bearer(creatorToken))
+      .send({ status: 'archived' })
+      .expect(200);
+
+    const all = await request(app.getHttpServer()).get('/courses').expect(200);
+    expect(all.body.data.pagination.total).toBe(2);
+    expect(
+      all.body.data.page.map((entry: { slug: string }) => entry.slug).sort(),
+    ).toEqual(['design-basics', 'nestjs-apis']);
+
+    const byParent = await request(app.getHttpServer())
+      .get(`/courses?catalogId=${parent.id}`)
+      .expect(200);
+    expect(
+      byParent.body.data.page.map((entry: { slug: string }) => entry.slug),
+    ).toEqual(['nestjs-apis']);
+
+    const searched = await request(app.getHttpServer())
+      .get('/courses?search=design')
+      .expect(200);
+    expect(
+      searched.body.data.page.map((entry: { slug: string }) => entry.slug),
+    ).toEqual(['design-basics']);
+
+    const sorted = await request(app.getHttpServer())
+      .get('/courses?sort=title&order=asc')
+      .expect(200);
+    expect(
+      sorted.body.data.page.map((entry: { title: string }) => entry.title),
+    ).toEqual(['Design Basics', 'NestJS APIs']);
+
+    const paged = await request(app.getHttpServer())
+      .get('/courses?limit=1&page=2')
+      .expect(200);
+    expect(paged.body.data.page).toHaveLength(1);
+    expect(paged.body.data.pagination).toMatchObject({
+      page: 2,
+      total: 2,
+      totalPages: 2,
+      hasNext: false,
+      hasPrevious: true,
+    });
+
+    const invalidCatalog = await request(app.getHttpServer())
+      .get('/courses?catalogId=not-a-uuid')
+      .expect(400);
+    expect(invalidCatalog.body.error.code).toBe('validation_failed');
+
+    const invalidSort = await request(app.getHttpServer())
+      .get('/courses?sort=bogus')
+      .expect(400);
+    expect(invalidSort.body.error.code).toBe('validation_failed');
+  });
+
   it('guards the admin course surface with concrete capabilities', async () => {
     const created = await request(app.getHttpServer())
       .post('/admin/courses')
