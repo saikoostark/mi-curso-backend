@@ -28,15 +28,15 @@ export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
 /**
  * A course owned by one content creator.
  *
- * Phase 2 owns the catalog/course core only: no lessons, media or enrollment
- * rows exist yet. `enrollmentCount` is a denormalized read model that the
- * commerce phase will maintain transactionally; it is never writable through
- * the course API. `publishedAt` records the last transition into `published`
- * and gives public discovery a stable ordering key.
+ * `enrollmentCount` is a denormalized read model that the commerce phase will
+ * maintain transactionally; it is never writable through the course API.
+ * `publishedAt` records the last transition into `published` and gives public
+ * discovery a stable ordering key.
  *
  * Deletion is soft (`deletedAt`) so financial and enrollment history added in
  * later phases keeps a valid course reference. The unique slug is therefore a
- * partial index over active rows only.
+ * partial index over active rows only. Curriculum (ordered sections and
+ * lessons) lives in its own tables and cascades from the course row.
  */
 @Entity('courses')
 @Index('uq_courses_slug_active', ['slug'], {
