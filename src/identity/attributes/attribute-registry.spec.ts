@@ -5,6 +5,7 @@ import { COURSES_ATTRIBUTES } from '../../courses/courses.attributes.js';
 import { CREATOR_REQUESTS_ATTRIBUTES } from '../creator-requests/creator-requests.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
+import { WALLETS_ATTRIBUTES } from '../../wallets/wallets.attributes.js';
 
 describe('ATTRIBUTE_REGISTRY', () => {
   it('collects the attributes of every part manifest', () => {
@@ -15,6 +16,7 @@ describe('ATTRIBUTE_REGISTRY', () => {
       ...Object.values(GROUPS_ATTRIBUTES),
       ...Object.values(CATALOGS_ATTRIBUTES),
       ...Object.values(COURSES_ATTRIBUTES),
+      ...Object.values(WALLETS_ATTRIBUTES),
       ...Object.values(AUDIT_ATTRIBUTES),
     ]
       .map((def) => def.key)
@@ -65,6 +67,8 @@ describe('ATTRIBUTE_REGISTRY', () => {
       'users:delete',
       'users:read',
       'users:update',
+      'wallets:credit',
+      'wallets:read',
     ]);
   });
 });

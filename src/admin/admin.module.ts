@@ -6,6 +6,7 @@ import { AdminCoursesModule } from './courses/admin-courses.module.js';
 import { AdminCreatorRequestsModule } from './creator-requests/admin-creator-requests.module.js';
 import { AdminGroupsModule } from './groups/admin-groups.module.js';
 import { AdminUsersModule } from './users/admin-users.module.js';
+import { AdminWalletsModule } from './wallets/admin-wallets.module.js';
 
 /**
  * Administration surface composition root.
@@ -26,6 +27,7 @@ import { AdminUsersModule } from './users/admin-users.module.js';
     AdminCreatorRequestsModule,
     AdminGroupsModule,
     AdminUsersModule,
+    AdminWalletsModule,
   ],
 })
 export class AdminModule {}

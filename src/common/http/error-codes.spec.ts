@@ -8,6 +8,8 @@ import { CREATOR_REQUEST_ERRORS } from '../../identity/creator-requests/creator-
 import { PASSWORD_ERRORS } from '../../identity/password/password.error-codes.js';
 import { TOKEN_ERRORS } from '../../identity/token/token.error-codes.js';
 import { USER_ERRORS } from '../../identity/users/users.error-codes.js';
+import { MEDIA_ERRORS } from '../../media/media.error-codes.js';
+import { WALLET_ERRORS } from '../../wallets/wallets.error-codes.js';
 import { COMMON_ERROR_CODES } from './error-codes.js';
 
 /**
@@ -28,6 +30,8 @@ const CODE_GROUPS = {
   group: Object.values(GROUP_ERRORS),
   course: Object.values(COURSE_ERRORS),
   catalog: Object.values(CATALOG_ERRORS),
+  media: Object.values(MEDIA_ERRORS),
+  wallet: Object.values(WALLET_ERRORS),
 };
 
 describe('API error codes', () => {

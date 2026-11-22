@@ -18,6 +18,7 @@ export const COMMON_ERROR_CODES = {
   conflict: 'conflict',
   unprocessableEntity: 'unprocessable_entity',
   rateLimited: 'rate_limited',
+  idempotencyKeyReused: 'idempotency_key_reused',
   internalError: 'internal_error',
 } as const;
 

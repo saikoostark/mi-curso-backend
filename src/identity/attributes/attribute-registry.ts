@@ -4,6 +4,7 @@ import { COURSES_ATTRIBUTES } from '../../courses/courses.attributes.js';
 import { CREATOR_REQUESTS_ATTRIBUTES } from '../creator-requests/creator-requests.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
+import { WALLETS_ATTRIBUTES } from '../../wallets/wallets.attributes.js';
 import type { AttributeDefinition } from './define-attributes.js';
 
 /**
@@ -22,5 +23,6 @@ export const ATTRIBUTE_REGISTRY: readonly AttributeDefinition[] = [
   ...Object.values(GROUPS_ATTRIBUTES),
   ...Object.values(CATALOGS_ATTRIBUTES),
   ...Object.values(COURSES_ATTRIBUTES),
+  ...Object.values(WALLETS_ATTRIBUTES),
   ...Object.values(AUDIT_ATTRIBUTES),
 ];
