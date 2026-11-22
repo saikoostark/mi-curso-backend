@@ -40,7 +40,39 @@ export function setupSwagger(
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
+  markUserAgentHeadersOptional(document);
   SwaggerModule.setup('docs', app, document, {
     swaggerOptions: { persistAuthorization: true },
   });
+}
+
+/**
+ * Corrects the `user-agent` header parameters in the generated document.
+ *
+ * `@nestjs/swagger` hard-codes `selfRequired: true` for `@Headers()`
+ * parameters, so every route reading the header advertises it as required even
+ * though the handlers accept it as optional (`userAgent?: string`) and store
+ * `null` when missing. `@ApiHeader({ required: false })` cannot override the
+ * scanned parameter, so the flag is fixed on the document itself.
+ *
+ * @param document - OpenAPI document produced by `SwaggerModule`.
+ */
+function markUserAgentHeadersOptional(
+  document: ReturnType<typeof SwaggerModule.createDocument>,
+): void {
+  for (const path of Object.values(document.paths)) {
+    for (const operation of Object.values(path)) {
+      const parameters = (
+        operation as { parameters?: Array<Record<string, unknown>> }
+      ).parameters;
+      if (!Array.isArray(parameters)) {
+        continue;
+      }
+      for (const parameter of parameters) {
+        if (parameter.in === 'header' && parameter.name === 'user-agent') {
+          parameter.required = false;
+        }
+      }
+    }
+  }
 }

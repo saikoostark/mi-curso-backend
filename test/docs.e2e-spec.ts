@@ -46,6 +46,13 @@ describe('OpenAPI document (e2e)', () => {
         '/users/{id}',
         '/groups',
         '/attributes',
+        '/courses/{courseId}/curriculum',
+        '/courses/{courseId}/sections',
+        '/courses/{courseId}/sections/{sectionId}',
+        '/courses/{courseId}/sections/{sectionId}/lessons',
+        '/media',
+        '/media/uploads',
+        '/media/{id}',
         '/health',
       ]),
     );
