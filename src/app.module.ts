@@ -12,8 +12,11 @@ import { ApiResponseInterceptor } from './common/http/api-response.interceptor.j
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
+import { MediaModule } from './media/media.module.js';
 import { CatalogsModule } from './courses/catalogs/catalogs.module.js';
 import { CoursesModule } from './courses/courses.module.js';
+import { EnrollmentsModule } from './enrollments/enrollments.module.js';
+import { WalletsModule } from './wallets/wallets.module.js';
 
 // Evaluated when this module file loads; NODE_ENV comes from the process
 // environment (never from `.env`), so reading it here is safe.
@@ -47,6 +50,9 @@ const isProduction = process.env.NODE_ENV === 'production';
     IdentityModule,
     CatalogsModule,
     CoursesModule,
+    MediaModule,
+    WalletsModule,
+    EnrollmentsModule,
     AdminModule,
   ],
   controllers: [AppController],

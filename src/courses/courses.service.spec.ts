@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
+import type { EnrollmentsAccessService } from '../enrollments/enrollments-access.service.js';
 import type { AuthenticatedUser } from '../identity/decorators/current-user.decorator.js';
 import type { UsersService } from '../identity/users/users.service.js';
 import { User } from '../identity/users/user.entity.js';
@@ -52,11 +53,15 @@ function courseView(partial: Partial<CourseView> = {}): CourseView {
 function buildService(
   reads: Partial<CoursesReadService>,
   users: Partial<UsersService> = {},
+  enrollments: Partial<EnrollmentsAccessService> = {
+    statusFor: vi.fn().mockResolvedValue(null),
+  },
 ) {
   return new CoursesService(
     {} as DataSource,
     reads as CoursesReadService,
     users as UsersService,
+    enrollments as EnrollmentsAccessService,
   );
 }
 
@@ -93,9 +98,13 @@ describe('CoursesService', () => {
       detail: vi.fn().mockResolvedValue(courseView()),
     });
 
-    await expect(service.findVisible(undefined, 'course-id')).resolves.toEqual(
-      courseView(),
-    );
+    const view = await service.findVisible(undefined, 'course-id');
+    expect(view.viewer).toEqual({
+      isOwner: false,
+      enrollmentStatus: null,
+      canAccessContent: false,
+      isPurchasable: true,
+    });
   });
 
   it('hides drafts and private courses from non-owners', async () => {
@@ -121,9 +130,59 @@ describe('CoursesService', () => {
       detail: vi.fn().mockResolvedValue(view),
     });
 
-    await expect(service.findVisible(CREATOR, 'course-id')).resolves.toEqual(
-      view,
+    const result = await service.findVisible(CREATOR, 'course-id');
+    expect(result.viewer).toEqual({
+      isOwner: true,
+      enrollmentStatus: null,
+      canAccessContent: true,
+      isPurchasable: false,
+    });
+  });
+
+  it('grants active enrollees access after the course leaves the public catalog', async () => {
+    const service = buildService(
+      {
+        detail: vi
+          .fn()
+          .mockResolvedValue(
+            courseView({ status: 'archived', visibility: 'private' }),
+          ),
+      },
+      {},
+      { statusFor: vi.fn().mockResolvedValue('active') },
     );
+
+    const result = await service.findVisible(
+      { ...CREATOR, id: 'learner-id', isContentCreator: false },
+      'course-id',
+    );
+    expect(result.viewer).toEqual({
+      isOwner: false,
+      enrollmentStatus: 'active',
+      canAccessContent: true,
+      isPurchasable: false,
+    });
+  });
+
+  it('does not let revoked enrollments keep access', async () => {
+    const service = buildService(
+      {
+        detail: vi
+          .fn()
+          .mockResolvedValue(
+            courseView({ status: 'archived', visibility: 'private' }),
+          ),
+      },
+      {},
+      { statusFor: vi.fn().mockResolvedValue('revoked') },
+    );
+
+    await expect(
+      service.findVisible(
+        { ...CREATOR, id: 'learner-id', isContentCreator: false },
+        'course-id',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('returns the canonical not-found code for unknown courses', async () => {
@@ -148,6 +207,67 @@ describe('CoursesService', () => {
       offset: 0,
       limit: 25,
       ownerId: CREATOR.id,
+    });
+  });
+
+  it('delegates the public discovery list to the read service', async () => {
+    const listPublic = vi.fn().mockResolvedValue({ items: [], total: 0 });
+    const service = buildService({ listPublic });
+
+    await service.listPublic({
+      offset: 0,
+      limit: 25,
+      catalogId: 'catalog-id',
+      search: 'nestjs',
+      sort: 'publishedAt',
+      order: 'asc',
+    });
+
+    expect(listPublic).toHaveBeenCalledWith({
+      offset: 0,
+      limit: 25,
+      catalogId: 'catalog-id',
+      search: 'nestjs',
+      sort: 'publishedAt',
+      order: 'asc',
+    });
+  });
+
+  it('lets only the owner or a superuser manage curriculum', async () => {
+    const service = buildService({
+      detail: vi.fn().mockResolvedValue(courseView()),
+    });
+
+    await expect(
+      service.assertCanManage(CREATOR, 'course-id'),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.assertCanManage({ ...CREATOR, id: 'other-id' }, 'course-id'),
+    ).rejects.toMatchObject({
+      response: { code: COURSE_ERRORS.courseForbidden },
+    });
+    await expect(
+      service.assertCanManage(
+        {
+          ...CREATOR,
+          id: 'admin-id',
+          isContentCreator: false,
+          isSuperuser: true,
+        },
+        'course-id',
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('reports unknown courses when checking management rights', async () => {
+    const service = buildService({
+      detail: vi.fn().mockResolvedValue(null),
+    });
+
+    await expect(
+      service.assertCanManage(CREATOR, 'missing'),
+    ).rejects.toMatchObject({
+      response: { code: COURSE_ERRORS.courseNotFound },
     });
   });
 });

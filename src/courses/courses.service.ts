@@ -8,6 +8,7 @@ import {
 import { DataSource, In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import { uniqueViolationConstraint } from '../database/unique-violation.js';
+import { EnrollmentsAccessService } from '../enrollments/enrollments-access.service.js';
 import type { AuthenticatedUser } from '../identity/decorators/current-user.decorator.js';
 import { UsersService } from '../identity/users/users.service.js';
 import { Catalog } from './catalogs/catalog.entity.js';
@@ -18,7 +19,11 @@ import { Course } from './course.entity.js';
 import type { CourseView } from './course.view.js';
 import { COURSE_ERRORS } from './courses.error-codes.js';
 import { CoursesReadService } from './courses-read.service.js';
-import type { CourseListOptions, CoursePage } from './courses-read.service.js';
+import type {
+  CourseListOptions,
+  CoursePage,
+  PublicCourseListOptions,
+} from './courses-read.service.js';
 
 /** Fields accepted when creating a course. */
 export interface CreateCourseInput {
@@ -55,6 +60,7 @@ export class CoursesService {
     private readonly dataSource: DataSource,
     private readonly reads: CoursesReadService,
     private readonly users: UsersService,
+    private readonly enrollments: EnrollmentsAccessService,
   ) {}
 
   /**
@@ -134,6 +140,16 @@ export class CoursesService {
   }
 
   /**
+   * Lists published public courses for anonymous discovery.
+   *
+   * @param options - Filters and paging.
+   * @returns The page and total count.
+   */
+  listPublic(options: PublicCourseListOptions): Promise<CoursePage> {
+    return this.reads.listPublic(options);
+  }
+
+  /**
    * Updates any course through the administrative surface.
    *
    * @param id - Course id.
@@ -164,15 +180,18 @@ export class CoursesService {
   }
 
   /**
-   * Reads a course with public visibility rules.
+   * Reads a course with public visibility rules and attaches the caller's
+   * viewer state.
    *
    * Published public courses are anonymous. Owners and superusers can preview
-   * their draft, archived and private courses. Everyone else gets a 404 rather
-   * than learning whether the id exists.
+   * their draft, archived and private courses. Active enrollees keep access to
+   * a course even after it goes private, archived or back to draft, because
+   * they already obtained it. Everyone else gets a 404 rather than learning
+   * whether the id exists.
    *
    * @param actor - Optional authenticated caller.
    * @param id - Course id.
-   * @returns The visible course.
+   * @returns The visible course, with `viewer` populated.
    */
   async findVisible(
     actor: AuthenticatedUser | undefined,
@@ -183,15 +202,47 @@ export class CoursesService {
       throw notFound();
     }
 
-    if (
-      (course.status === 'published' && course.visibility === 'public') ||
-      (actor !== undefined &&
-        (actor.id === course.ownerId || actor.isSuperuser))
-    ) {
-      return course;
+    const isOwner = actor !== undefined && actor.id === course.ownerId;
+    const isManager = isOwner || (actor?.isSuperuser ?? false);
+    const enrollment = actor
+      ? await this.enrollments.statusFor(actor.id, course.id)
+      : null;
+    const isPubliclyReadable =
+      course.status === 'published' && course.visibility === 'public';
+
+    if (!isPubliclyReadable && !isManager && enrollment !== 'active') {
+      throw notFound();
     }
 
-    throw notFound();
+    course.viewer = {
+      isOwner,
+      enrollmentStatus: enrollment,
+      canAccessContent: isManager || enrollment === 'active',
+      isPurchasable:
+        isPubliclyReadable && !isOwner && enrollment !== 'active',
+    };
+    return course;
+  }
+
+  /**
+   * Ensures the caller may manage the course's content.
+   *
+   * Used by slices that own child content (curriculum) and therefore cannot see
+   * the loaded course row. Course existence and visibility are resolved first,
+   * then ownership (or the superuser bypass) is enforced.
+   *
+   * @param actor - Authenticated caller.
+   * @param id - Course id.
+   * @throws NotFoundException when no active course exists.
+   * @throws ForbiddenException when the caller is neither the owner nor a superuser.
+   */
+  async assertCanManage(actor: AuthenticatedUser, id: string): Promise<void> {
+    const course = await this.reads.detail(id);
+    if (!course) {
+      throw notFound();
+    }
+
+    this.assertOwnerId(actor, course.ownerId);
   }
 
   /**
@@ -268,7 +319,7 @@ export class CoursesService {
           throw notFound();
         }
         if (actor) {
-          assertOwner(actor, course);
+          this.assertOwnerId(actor, course.ownerId);
         }
 
         if (input.title !== undefined) {
@@ -338,7 +389,7 @@ export class CoursesService {
         throw notFound();
       }
       if (actor) {
-        assertOwner(actor, course);
+        this.assertOwnerId(actor, course.ownerId);
       }
 
       // Catalog links are content, not financial history. A soft-deleted course
@@ -393,15 +444,20 @@ export class CoursesService {
     }
     return view;
   }
-}
 
-/** Throws the owner-only domain error when the actor is not allowed. */
-function assertOwner(actor: AuthenticatedUser, course: Course): void {
-  if (actor.id !== course.ownerId && !actor.isSuperuser) {
-    throw new ForbiddenException({
-      code: COURSE_ERRORS.courseForbidden,
-      message: 'Only the course owner can perform this action.',
-    });
+  /**
+   * Throws the owner-only domain error when the actor is not allowed.
+   *
+   * @param actor - Authenticated caller.
+   * @param ownerId - Course owner id.
+   */
+  private assertOwnerId(actor: AuthenticatedUser, ownerId: string): void {
+    if (actor.id !== ownerId && !actor.isSuperuser) {
+      throw new ForbiddenException({
+        code: COURSE_ERRORS.courseForbidden,
+        message: 'Only the course owner can perform this action.',
+      });
+    }
   }
 }
 

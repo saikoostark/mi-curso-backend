@@ -1,5 +1,39 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { CourseStatus, CourseVisibility } from './course.entity.js';
+import type { EnrollmentStatus } from '../enrollments/enrollment.entity.js';
+
+/**
+ * Caller-specific state attached to `GET /courses/:id`.
+ *
+ * Computed once per detail read so the frontend never infers entitlement from
+ * aggregate fields like `enrollmentCount`. List responses omit this object.
+ */
+export class CourseViewerState {
+  @ApiProperty({ example: false })
+  isOwner: boolean;
+
+  @ApiProperty({
+    enum: ['active', 'revoked'],
+    nullable: true,
+    example: 'active',
+    description: 'The caller\'s durable enrollment state; null when never enrolled.',
+  })
+  enrollmentStatus: EnrollmentStatus | null;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'Whether non-preview lesson content may be opened (owner, superuser or active enrollment).',
+  })
+  canAccessContent: boolean;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'Whether this caller can acquire the course (published, public, not the owner, not already actively enrolled).',
+  })
+  isPurchasable: boolean;
+}
 
 /** Public summary of the course owner; never includes contact or credentials. */
 export class CourseOwnerView {
@@ -116,6 +150,14 @@ export class CourseView {
     description: 'Every attached catalog node, ordered by name.',
   })
   catalogs: CourseCatalogView[];
+
+  @ApiProperty({
+    type: CourseViewerState,
+    nullable: true,
+    description:
+      'Caller-specific access state. Only populated by GET /courses/:id; other responses omit it.',
+  })
+  viewer?: CourseViewerState | null;
 }
 
 /** Raw joined row produced by `CoursesReadService`. */
