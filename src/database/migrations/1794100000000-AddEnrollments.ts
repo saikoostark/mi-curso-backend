@@ -49,9 +49,7 @@ export class AddEnrollments1794100000000 implements MigrationInterface {
     await queryRunner.query(
       `DROP INDEX "public"."idx_enrollments_user_status_enrolled_at"`,
     );
-    await queryRunner.query(
-      `DROP INDEX "public"."UQ_enrollments_user_course"`,
-    );
+    await queryRunner.query(`DROP INDEX "public"."UQ_enrollments_user_course"`);
     await queryRunner.query(`DROP TABLE "enrollments"`);
   }
 }

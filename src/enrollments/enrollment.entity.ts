@@ -43,11 +43,16 @@ export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number];
   `("status" = 'active') = ("revokedAt" IS NULL)`,
 )
 export class Enrollment {
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_enrollments' })
+  @PrimaryGeneratedColumn('uuid', {
+    primaryKeyConstraintName: 'PK_enrollments',
+  })
   id: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_enrollments_user' })
+  @JoinColumn({
+    name: 'userId',
+    foreignKeyConstraintName: 'FK_enrollments_user',
+  })
   user: Relation<User>;
 
   @Column({ type: 'uuid' })

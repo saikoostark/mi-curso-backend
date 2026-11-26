@@ -43,10 +43,12 @@ export class EnrollmentsReadService {
     options: { offset: number; limit: number },
   ): Promise<{ items: EnrollmentView[]; total: number }> {
     const base = () =>
-      this.enrollments.createQueryBuilder('enrollment').where(
-        'enrollment.userId = :userId AND enrollment.status = :status',
-        { userId, status: 'active' as const },
-      );
+      this.enrollments
+        .createQueryBuilder('enrollment')
+        .where('enrollment.userId = :userId AND enrollment.status = :status', {
+          userId,
+          status: 'active' as const,
+        });
 
     const [rows, total] = await Promise.all([
       base()
@@ -63,9 +65,7 @@ export class EnrollmentsReadService {
       base().getCount(),
     ]);
 
-    const courses = await this.courseSummaries(
-      rows.map((row) => row.courseId),
-    );
+    const courses = await this.courseSummaries(rows.map((row) => row.courseId));
 
     const items = rows.map((row) => ({
       id: row.id,

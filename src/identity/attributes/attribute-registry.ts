@@ -1,7 +1,7 @@
 import { AUDIT_ATTRIBUTES } from '../../audit/audit.attributes.js';
 import { CATALOGS_ATTRIBUTES } from '../../courses/catalogs/catalogs.attributes.js';
 import { COURSES_ATTRIBUTES } from '../../courses/courses.attributes.js';
-import { CREATOR_REQUESTS_ATTRIBUTES } from '../creator-requests/creator-requests.attributes.js';
+import { PURCHASES_ATTRIBUTES } from '../../commerce/purchases.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
 import { WALLETS_ATTRIBUTES } from '../../wallets/wallets.attributes.js';
@@ -19,10 +19,10 @@ import type { AttributeDefinition } from './define-attributes.js';
  */
 export const ATTRIBUTE_REGISTRY: readonly AttributeDefinition[] = [
   ...Object.values(USERS_ATTRIBUTES),
-  ...Object.values(CREATOR_REQUESTS_ATTRIBUTES),
   ...Object.values(GROUPS_ATTRIBUTES),
   ...Object.values(CATALOGS_ATTRIBUTES),
   ...Object.values(COURSES_ATTRIBUTES),
   ...Object.values(WALLETS_ATTRIBUTES),
+  ...Object.values(PURCHASES_ATTRIBUTES),
   ...Object.values(AUDIT_ATTRIBUTES),
 ];

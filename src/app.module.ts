@@ -7,6 +7,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuditModule } from './audit/audit.module.js';
 import { CacheModule } from './cache/cache.module.js';
+import { CommerceModule } from './commerce/commerce.module.js';
 import { ApiExceptionFilter } from './common/http/api-exception.filter.js';
 import { ApiResponseInterceptor } from './common/http/api-response.interceptor.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -53,6 +54,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     MediaModule,
     WalletsModule,
     EnrollmentsModule,
+    CommerceModule,
     AdminModule,
   ],
   controllers: [AppController],

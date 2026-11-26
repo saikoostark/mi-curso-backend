@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { CourseStatus, CourseVisibility } from '../courses/course.entity.js';
+import type {
+  CourseStatus,
+  CourseVisibility,
+} from '../courses/course.entity.js';
 import type { EnrollmentStatus } from './enrollment.entity.js';
 
 /** Course summary attached to an enrollment row; joined through soft deletes. */

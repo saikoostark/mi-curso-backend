@@ -29,7 +29,7 @@ export async function truncateForCommerce(
   dataSource: DataSource,
 ): Promise<void> {
   await dataSource.query(
-    'TRUNCATE TABLE ledger_postings, ledger_transactions, wallet_topups, ledger_accounts, wallets CASCADE',
+    'TRUNCATE TABLE purchases, ledger_postings, ledger_transactions, wallet_topups, ledger_accounts, wallets CASCADE',
   );
   await seedSystemLedgerAccounts(dataSource);
 }

@@ -25,7 +25,7 @@ async function seedEnrollment(
   const rows = await dataSource.query<{ id: string }[]>(
     `INSERT INTO "enrollments" ("userId", "courseId", "status", "enrolledAt", "revokedAt")
      VALUES ($1, $2, $3, now() - interval '${enrolledAgo}', ${
-       status === 'revoked' ? "now()" : "NULL"
+       status === 'revoked' ? 'now()' : 'NULL'
      })
      RETURNING "id"`,
     [userId, courseId, status],
@@ -57,7 +57,6 @@ describe('Enrollments (e2e)', () => {
       email: ownerEmail,
       username: `enroll_owner_${suffix}`,
       password: PASSWORD,
-      isContentCreator: true,
     });
     learnerId = await seedVerifiedUser(dataSource, {
       email: learnerEmail,
@@ -149,9 +148,9 @@ describe('Enrollments (e2e)', () => {
       .set(bearer(learnerToken))
       .expect(200);
     expect(all.body.data.pagination.total).toBe(2);
-    expect(all.body.data.page.map((row: { status: string }) => row.status)).toEqual(
-      ['active', 'active'],
-    );
+    expect(
+      all.body.data.page.map((row: { status: string }) => row.status),
+    ).toEqual(['active', 'active']);
     expect(
       all.body.data.page.map(
         (row: { course: { id: string } }) => row.course.id,
@@ -231,11 +230,7 @@ describe('Enrollments (e2e)', () => {
       title: 'Revoked access',
       slug: `enroll-revoked-${suffix}`,
     });
-    const enrollmentId = await seedEnrollment(
-      dataSource,
-      learnerId,
-      course.id,
-    );
+    const enrollmentId = await seedEnrollment(dataSource, learnerId, course.id);
     // The enrollment is the only thing keeping the course visible here.
     await request(app.getHttpServer())
       .patch(`/courses/${course.id}`)
@@ -340,9 +335,7 @@ describe('Enrollments (e2e)', () => {
     const anonymous = await request(app.getHttpServer())
       .get(`/courses/${paid.id}/curriculum`)
       .expect(200);
-    const byId = (response: {
-      body: { data: { sections: unknown[] } };
-    }) =>
+    const byId = (response: { body: { data: { sections: unknown[] } } }) =>
       Object.fromEntries(
         (
           response.body.data.sections as {
@@ -464,10 +457,18 @@ describe('Enrollments (e2e)', () => {
         `INSERT INTO "enrollments" ("userId", "courseId", "status") VALUES ($1, $2, 'revoked')`,
         [outsiderId, course.id],
       ),
-    ).rejects.toThrow(/CHK_enrollments_revoked_state|violates check constraint/);
+    ).rejects.toThrow(
+      /CHK_enrollments_revoked_state|violates check constraint/,
+    );
 
     // A revoked enrollment for a different user is fine once revokedAt is set.
-    await seedEnrollment(dataSource, outsiderId, course.id, 'revoked', '1 hour');
+    await seedEnrollment(
+      dataSource,
+      outsiderId,
+      course.id,
+      'revoked',
+      '1 hour',
+    );
   });
 });
 

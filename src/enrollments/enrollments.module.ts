@@ -16,10 +16,7 @@ import { EnrollmentsReadService } from './enrollments-read.service.js';
  * checks, never the other way around, keeping the module graph acyclic.
  */
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Enrollment, Course]),
-    IdentityModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Enrollment, Course]), IdentityModule],
   controllers: [EnrollmentsController],
   providers: [EnrollmentsAccessService, EnrollmentsReadService],
   exports: [EnrollmentsAccessService, EnrollmentsReadService],

@@ -16,7 +16,8 @@ export class CourseViewerState {
     enum: ['active', 'revoked'],
     nullable: true,
     example: 'active',
-    description: 'The caller\'s durable enrollment state; null when never enrolled.',
+    description:
+      "The caller's durable enrollment state; null when never enrolled.",
   })
   enrollmentStatus: EnrollmentStatus | null;
 

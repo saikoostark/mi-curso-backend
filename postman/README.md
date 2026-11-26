@@ -8,6 +8,18 @@ Files in this folder:
 | `mi-curso-local.postman_environment.json` | Local environment: `baseUrl`, `accessToken`, `refreshToken` variables |
 | `openapi.json` | OpenAPI 3 document exported from the running app (`GET /docs-json`) |
 
+## Regenerating after API changes
+
+```sh
+curl -s http://localhost:3000/docs-json -o postman/openapi.json
+npx -y openapi-to-postmanv2 -s postman/openapi.json -o postman/tmp.json --pretty
+```
+
+Then replace `mi-curso.postman_collection.json` with `tmp.json`, keeping the
+existing `_postman_id` and the collection-level `auth` block, and rewrite the
+generated `{{bearerToken}}` values to `{{accessToken}}` (the variable this
+README and the local environment actually define). Delete the temp file.
+
 ## Setup
 
 1. Start the backend: `npm run start:dev` (default `http://localhost:3000`).
@@ -31,9 +43,10 @@ Files in this folder:
 
 - Success responses are `{ "success": true, "data": … }`; paged lists read
   `data.page` + `data.pagination`; errors read `error.code` / `error.meta`.
-- `POST /admin/wallets/:userId/credits` (and future commerce POSTs) require an
-  `Idempotency-Key` header — set any unique string; replaying the same key and
-  body returns the original result with `replayed: true`.
+- `POST /courses/:courseId/enrollment`, `POST /admin/wallets/:userId/credits` and
+  `POST /admin/purchases/:purchaseId/refund` require an `Idempotency-Key` header
+  — set any unique string; replaying the same key and body returns the original
+  result with `replayed: true`.
 - `POST /auth/refresh` reads the httpOnly refresh **cookie**, which Postman
   stores automatically after a login against the same host.
 - The `user-agent` header on auth routes is optional; Postman sends its own.
