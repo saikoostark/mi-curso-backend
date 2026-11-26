@@ -5,12 +5,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  DataSource,
-  EntityManager,
-  FindOptionsWhere,
-  IsNull,
-} from 'typeorm';
+import { DataSource, EntityManager, FindOptionsWhere, IsNull } from 'typeorm';
 import { COMMON_ERROR_CODES } from '../common/http/error-codes.js';
 import { uniqueViolationConstraint } from '../database/unique-violation.js';
 import { User } from '../identity/users/user.entity.js';
@@ -21,10 +16,7 @@ import {
 import { LedgerPosting } from './ledger-posting.entity.js';
 import { LedgerTransaction } from './ledger-transaction.entity.js';
 import { Wallet } from './wallet.entity.js';
-import {
-  WalletTopup,
-  WalletTopupSource,
-} from './wallet-topup.entity.js';
+import { WalletTopup, WalletTopupSource } from './wallet-topup.entity.js';
 import { WALLET_ERRORS } from './wallets.error-codes.js';
 import { MAX_WALLET_AMOUNT_CENTS } from './wallet-money.js';
 
@@ -188,7 +180,11 @@ export class WalletSettlementService {
 
     await manager
       .getRepository(Wallet)
-      .increment({ id: wallet.id }, 'balanceCents', command.amountCents.toString());
+      .increment(
+        { id: wallet.id },
+        'balanceCents',
+        command.amountCents.toString(),
+      );
     const funded = await manager
       .getRepository(Wallet)
       .findOne({ where: { id: wallet.id } });

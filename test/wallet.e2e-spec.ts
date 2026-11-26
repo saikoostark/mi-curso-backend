@@ -148,12 +148,72 @@ describe('Wallet (e2e)', () => {
       .get(`/admin/wallets/${learnerId}`)
       .set(bearer(plainToken))
       .expect(403);
+    await request(app.getHttpServer())
+      .get('/admin/wallets')
+      .set(bearer(plainToken))
+      .expect(403);
     await credit(
       learnerId,
       { amountCents: '100', reason: 'unauthorized' },
       'plain-key',
       plainToken,
     ).expect(403);
+  });
+
+  it('lists funded wallets with search and whitelisted sorting', async () => {
+    await request(app.getHttpServer()).get('/admin/wallets').expect(401);
+
+    await credit(
+      learnerId,
+      { amountCents: '50000', reason: 'list first' },
+      `list-${suffix}-a`,
+    ).expect(201);
+    await credit(
+      otherId,
+      { amountCents: '100000', reason: 'list second' },
+      `list-${suffix}-b`,
+    ).expect(201);
+
+    const all = await request(app.getHttpServer())
+      .get('/admin/wallets')
+      .set(bearer(walletAdminToken))
+      .expect(200);
+    expect(all.body.data.pagination.total).toBe(2);
+    // Default sort: newest wallet first, so the second credit leads.
+    expect(all.body.data.page[0]).toMatchObject({
+      userId: otherId,
+      email: `wallet_other_${suffix}@example.com`,
+      username: `wallet_other_${suffix}`,
+      currency: 'USD',
+      balanceCents: '100000',
+    });
+    expect(all.body.data.page[0].walletId).toEqual(expect.any(String));
+    expect(all.body.data.page[0].createdAt).toEqual(expect.any(String));
+
+    // Search is case-insensitive and treats `_` literally.
+    const searched = await request(app.getHttpServer())
+      .get('/admin/wallets')
+      .query({ search: 'WALLET_LEARNER_' })
+      .set(bearer(walletAdminToken))
+      .expect(200);
+    expect(
+      searched.body.data.page.map((row: { userId: string }) => row.userId),
+    ).toEqual([learnerId]);
+
+    const byBalance = await request(app.getHttpServer())
+      .get('/admin/wallets')
+      .query({ sort: 'balance', order: 'asc' })
+      .set(bearer(walletAdminToken))
+      .expect(200);
+    expect(
+      byBalance.body.data.page.map((row: { userId: string }) => row.userId),
+    ).toEqual([learnerId, otherId]);
+
+    await request(app.getHttpServer())
+      .get('/admin/wallets')
+      .query({ sort: 'nope' })
+      .set(bearer(walletAdminToken))
+      .expect(400);
   });
 
   it('reads an unfunded wallet as zero without provisioning rows', async () => {
@@ -168,9 +228,7 @@ describe('Wallet (e2e)', () => {
       currency: 'USD',
       balanceCents: '0',
     });
-    expect(
-      await scalar('SELECT count(*)::text FROM "wallets"'),
-    ).toBe('0');
+    expect(await scalar('SELECT count(*)::text FROM "wallets"')).toBe('0');
 
     const adminRead = await request(app.getHttpServer())
       .get(`/admin/wallets/${learnerId}`)
@@ -268,9 +326,9 @@ describe('Wallet (e2e)', () => {
     expect(replay.body.data.replayed).toBe(true);
     expect(replay.body.data.topup.id).toBe(first.body.data.topup.id);
     expect(replay.body.data.wallet.balanceCents).toBe('50000');
-    expect(
-      await scalar('SELECT count(*)::text FROM "wallet_topups"'),
-    ).toBe('1');
+    expect(await scalar('SELECT count(*)::text FROM "wallet_topups"')).toBe(
+      '1',
+    );
     expect(
       await scalar('SELECT count(*)::text FROM "ledger_transactions"'),
     ).toBe('1');
@@ -321,14 +379,13 @@ describe('Wallet (e2e)', () => {
       expect(response.status).toBe(201);
       expect(response.body.data.wallet.balanceCents).toBe('50000');
     }
-    expect(
-      responses
-        .map((r) => String(r.body.data.replayed))
-        .sort(),
-    ).toEqual(['false', 'true']);
-    expect(
-      await scalar('SELECT count(*)::text FROM "wallet_topups"'),
-    ).toBe('1');
+    expect(responses.map((r) => String(r.body.data.replayed)).sort()).toEqual([
+      'false',
+      'true',
+    ]);
+    expect(await scalar('SELECT count(*)::text FROM "wallet_topups"')).toBe(
+      '1',
+    );
   });
 
   it('requires a well-formed Idempotency-Key header', async () => {

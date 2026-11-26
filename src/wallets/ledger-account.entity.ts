@@ -34,14 +34,8 @@ export const SYSTEM_COURSE_REVENUE_ACCOUNT_CODE = 'system:course_revenue';
 @Entity('ledger_accounts')
 @Index('UQ_ledger_accounts_wallet_id', ['walletId'], { unique: true })
 @Index('UQ_ledger_accounts_system_code', ['systemCode'], { unique: true })
-@Check(
-  'CHK_ledger_accounts_kind',
-  `"kind" IN ('user_wallet', 'system')`,
-)
-@Check(
-  'CHK_ledger_accounts_currency',
-  `"currency" = 'USD'`,
-)
+@Check('CHK_ledger_accounts_kind', `"kind" IN ('user_wallet', 'system')`)
+@Check('CHK_ledger_accounts_currency', `"currency" = 'USD'`)
 @Check(
   'CHK_ledger_accounts_exclusive',
   `("kind" = 'user_wallet' AND "walletId" IS NOT NULL AND "systemCode" IS NULL) OR ("kind" = 'system' AND "walletId" IS NULL AND "systemCode" IS NOT NULL)`,

@@ -23,8 +23,7 @@ export const LEDGER_TRANSACTION_KINDS = [
 ] as const;
 
 /** Ledger transaction kind. */
-export type LedgerTransactionKind =
-  (typeof LEDGER_TRANSACTION_KINDS)[number];
+export type LedgerTransactionKind = (typeof LEDGER_TRANSACTION_KINDS)[number];
 
 /**
  * Header row of the append-only financial journal.

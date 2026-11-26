@@ -3,18 +3,26 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { SelectQueryBuilder } from 'typeorm';
 import { DataSource } from 'typeorm';
+import { UserProfile } from '../../identity/users/user-profile.entity.js';
 import { User } from '../../identity/users/user.entity.js';
 import { CreditWalletDto } from '../../wallets/dto/wallet.dto.js';
 import { WalletSettlementService } from '../../wallets/wallet-settlement.service.js';
 import { WalletsReadService } from '../../wallets/wallets-read.service.js';
+import { Wallet } from '../../wallets/wallet.entity.js';
 import {
   WalletTransactionView,
   WalletView,
 } from '../../wallets/wallet.view.js';
 import { WALLET_ERRORS } from '../../wallets/wallets.error-codes.js';
 import { parseWalletAmountCents } from '../../wallets/wallet-money.js';
-import { TopupView, toTopupView } from './dto/admin-wallet.dto.js';
+import {
+  AdminWalletRowView,
+  ListAdminWalletsQueryDto,
+  TopupView,
+  toTopupView,
+} from './dto/admin-wallet.dto.js';
 
 /** API-shaped outcome of an admin credit. */
 export interface AdminCreditOutcome {
@@ -103,6 +111,49 @@ export class AdminWalletsService {
     };
   }
 
+  /**
+   * Lists every funded wallet with its (live) owner summary.
+   *
+   * Only provisioned wallets appear: an unfunded account has no row and reads
+   * as zero, so it has nothing to review here. Soft-deleted owners are hidden.
+   *
+   * @param options - Offset paging, search and whitelisted sorting.
+   * @returns The page rows and the total count.
+   */
+  async list(
+    options: ListAdminWalletsQueryDto,
+  ): Promise<{ items: AdminWalletRowView[]; total: number }> {
+    const direction = (options.order ?? 'desc').toUpperCase() as 'ASC' | 'DESC';
+    const sorted = this.applyFilters(options)
+      .orderBy(
+        ADMIN_WALLET_SORT_COLUMNS[options.sort ?? 'createdAt'],
+        direction,
+      )
+      .addOrderBy('wallet.id', direction);
+
+    const [rows, total] = await Promise.all([
+      sorted
+        .select([
+          'wallet.id AS "walletId"',
+          'wallet.userId AS "userId"',
+          'user.email AS "email"',
+          'user.username AS "username"',
+          'profile.firstName AS "firstName"',
+          'profile.lastName AS "lastName"',
+          'wallet.currency AS "currency"',
+          'wallet.balanceCents AS "balanceCents"',
+          'wallet.createdAt AS "createdAt"',
+          'wallet.updatedAt AS "updatedAt"',
+        ])
+        .offset((options.page - 1) * options.limit)
+        .limit(options.limit)
+        .getRawMany<AdminWalletRowView>(),
+      this.applyFilters(options).getCount(),
+    ]);
+
+    return { items: rows, total };
+  }
+
   /** Rejects unknown users before any wallet work happens. */
   private async requireUser(userId: string): Promise<void> {
     const count = await this.dataSource
@@ -115,4 +166,43 @@ export class AdminWalletsService {
       });
     }
   }
+
+  /** Base projection query: funded wallets joined to live owners. */
+  private applyFilters(
+    options: ListAdminWalletsQueryDto,
+  ): SelectQueryBuilder<Wallet> {
+    const query = this.dataSource
+      .getRepository(Wallet)
+      .createQueryBuilder('wallet')
+      .innerJoin(User, 'user', 'user.id = wallet.userId')
+      .leftJoin(UserProfile, 'profile', 'profile.userId = user.id')
+      .where('user.deletedAt IS NULL');
+
+    if (options.search) {
+      query.andWhere(
+        `(user.email ILIKE :search ESCAPE '\\'` +
+          ` OR user.username ILIKE :search ESCAPE '\\'` +
+          ` OR profile.firstName ILIKE :search ESCAPE '\\'` +
+          ` OR profile.lastName ILIKE :search ESCAPE '\\')`,
+        { search: `%${escapeLike(options.search)}%` },
+      );
+    }
+
+    return query;
+  }
+}
+
+/** SQL expressions of the whitelisted admin wallet sort columns. */
+const ADMIN_WALLET_SORT_COLUMNS: Record<
+  NonNullable<ListAdminWalletsQueryDto['sort']>,
+  string
+> = {
+  createdAt: 'wallet.createdAt',
+  balance: 'wallet.balanceCents',
+  email: 'user.email',
+};
+
+/** Escapes LIKE/ILIKE wildcards so user input matches literally. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }

@@ -7,6 +7,7 @@ import { LedgerTransaction } from './ledger-transaction.entity.js';
 import { Wallet } from './wallet.entity.js';
 import { WalletTopup } from './wallet-topup.entity.js';
 import { WalletSettlementService } from './wallet-settlement.service.js';
+import { WalletMovementService } from './wallet-movement.service.js';
 import { WalletsController } from './wallets.controller.js';
 import { WalletsReadService } from './wallets-read.service.js';
 
@@ -29,7 +30,7 @@ import { WalletsReadService } from './wallets-read.service.js';
     IdentityModule,
   ],
   controllers: [WalletsController],
-  providers: [WalletsReadService, WalletSettlementService],
-  exports: [WalletsReadService, WalletSettlementService],
+  providers: [WalletsReadService, WalletSettlementService, WalletMovementService],
+  exports: [WalletsReadService, WalletSettlementService, WalletMovementService],
 })
 export class WalletsModule {}

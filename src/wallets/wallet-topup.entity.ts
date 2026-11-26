@@ -19,7 +19,10 @@ import { LedgerTransaction } from './ledger-transaction.entity.js';
  * through the same `WalletSettlementService.credit()` command without schema
  * changes.
  */
-export const WALLET_TOPUP_SOURCES = ['admin_manual', 'payment_provider'] as const;
+export const WALLET_TOPUP_SOURCES = [
+  'admin_manual',
+  'payment_provider',
+] as const;
 
 /** Top-up funding source. */
 export type WalletTopupSource = (typeof WALLET_TOPUP_SOURCES)[number];
@@ -49,9 +52,13 @@ export type WalletTopupStatus = (typeof WALLET_TOPUP_STATUSES)[number];
   'createdAt',
   'id',
 ])
-@Index('UQ_wallet_topups_idempotency', ['source', 'requestedById', 'idempotencyKey'], {
-  unique: true,
-})
+@Index(
+  'UQ_wallet_topups_idempotency',
+  ['source', 'requestedById', 'idempotencyKey'],
+  {
+    unique: true,
+  },
+)
 @Index('UQ_wallet_topups_credited_transaction', ['creditedTransactionId'], {
   unique: true,
 })

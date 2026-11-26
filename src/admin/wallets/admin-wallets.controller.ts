@@ -29,7 +29,10 @@ import { JwtAuthGuard } from '../../identity/guards/jwt-auth.guard.js';
 import { ListWalletTransactionsQueryDto } from '../../wallets/dto/wallet.dto.js';
 import { WalletResponseDto } from '../../wallets/dto/wallet-response.dto.js';
 import { AdminWalletsService } from './admin-wallets.service.js';
-import { CreditWalletResponseDto } from './dto/admin-wallet.dto.js';
+import {
+  CreditWalletResponseDto,
+  ListAdminWalletsQueryDto,
+} from './dto/admin-wallet.dto.js';
 import { CanCreditWallets, CanReadWallets } from './wallets.guards.js';
 import { CreditWalletDto } from '../../wallets/dto/wallet.dto.js';
 
@@ -47,6 +50,23 @@ import { CreditWalletDto } from '../../wallets/dto/wallet.dto.js';
 @Controller('admin/wallets')
 export class AdminWalletsController {
   constructor(private readonly wallets: AdminWalletsService) {}
+
+  /**
+   * Lists every funded wallet, newest first by default.
+   *
+   * @param query - Paging, owner search and whitelisted sorting.
+   */
+  @Get()
+  @UseGuards(CanReadWallets)
+  @ApiOperation({ summary: 'List funded wallets' })
+  async list(@Query() query: ListAdminWalletsQueryDto) {
+    const { items, total } = await this.wallets.list(query);
+
+    return paginated(
+      items,
+      buildPaginationMeta(query.page, query.limit, total),
+    );
+  }
 
   /**
    * Reads any learner's wallet.
