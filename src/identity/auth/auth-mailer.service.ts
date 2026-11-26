@@ -96,6 +96,30 @@ export class AuthMailerService {
     });
   }
 
+  /**
+   * Emails the deleted-account recovery link.
+   *
+   * @param to - Address stored on the tombstoned account.
+   * @param token - Raw `account_recovery` token.
+   */
+  async sendRecoveryEmail(to: string, token: string): Promise<void> {
+    const link = `${this.appUrl()}/auth/recover-account?token=${encodeURIComponent(token)}`;
+    await this.email.send({
+      to,
+      subject: 'Recover your deleted MiCurso account',
+      text: [
+        'We received a request to recover the deleted MiCurso account for this address.',
+        '',
+        'Open this link to restore the account (a password reset will follow):',
+        link,
+        '',
+        `Token: ${token}`,
+        '',
+        'The link expires in 1 hour. If you did not request this, you can safely ignore this email — the account stays deleted.',
+      ].join('\n'),
+    });
+  }
+
   /** Base URL for links inside emails. */
   private appUrl(): string {
     return this.config.get<string>('APP_URL') ?? 'http://localhost:3000';

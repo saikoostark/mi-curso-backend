@@ -12,7 +12,7 @@ import { User } from '../../users/user.entity.js';
 
 /** Kind of single-use link a token row represents. */
 export type AuthTokenType =
-  'email_verify' | 'password_reset' | 'email_change_old';
+  'email_verify' | 'password_reset' | 'email_change_old' | 'account_recovery';
 
 /**
  * Single-use tokens backing email verification, password reset and the

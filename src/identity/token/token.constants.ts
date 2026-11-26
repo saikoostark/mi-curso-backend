@@ -27,6 +27,9 @@ export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 /** Email-change approval token lifetime in milliseconds (sent to the old address). */
 export const EMAIL_CHANGE_TOKEN_TTL_MS = 60 * 60 * 1000;
 
+/** Deleted-account recovery token lifetime in milliseconds (ends in a forced reset). */
+export const ACCOUNT_RECOVERY_TOKEN_TTL_MS = 60 * 60 * 1000;
+
 /**
  * How long expired rows are kept before the scheduled cleanup removes them.
  *

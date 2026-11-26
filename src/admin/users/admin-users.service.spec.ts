@@ -16,6 +16,7 @@ import type { AuthTokenService } from '../../identity/token/auth-token.service.j
 import type { RefreshTokenService } from '../../identity/token/refresh-token.service.js';
 import type { UserProfile } from '../../identity/users/user-profile.entity.js';
 import type { UserProvisioningService } from '../../identity/users/user-provisioning.service.js';
+import { UserRestoreService } from '../../identity/users/user-restore.service.js';
 import type { User } from '../../identity/users/user.entity.js';
 import { USER_ERRORS } from '../../identity/users/users.error-codes.js';
 import type { UsersService } from '../../identity/users/users.service.js';
@@ -63,7 +64,6 @@ function makeActor(
   return {
     id: 'admin-1',
     isSuperuser: false,
-    isContentCreator: false,
     jti: 'test-jti',
     accessExpiresAtMs: Date.now() + 900_000,
     ...overrides,
@@ -142,7 +142,11 @@ describe('AdminUsersService', () => {
       emailVerification as unknown as EmailVerificationService,
       emailChanges as unknown as EmailChangeService,
       authTokens as unknown as AuthTokenService,
-      passwordReset as unknown as PasswordResetService,
+      new UserRestoreService(
+        users as unknown as UsersService,
+        emailVerification as unknown as EmailVerificationService,
+        passwordReset as unknown as PasswordResetService,
+      ),
     );
   });
 

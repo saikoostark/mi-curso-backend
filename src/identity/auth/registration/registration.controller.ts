@@ -15,7 +15,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiStandardErrors } from '../../../common/http/api-standard-errors.decorator.js';
-import { MessageResponseDto } from '../../../common/http/message-response.dto.js';
+import {
+  MessageResponseDto,
+  messageExample,
+} from '../../../common/http/message-response.dto.js';
 import { requestMeta } from '../auth.types.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
@@ -38,7 +41,12 @@ export class RegistrationController {
    */
   @Post('register')
   @ApiOperation({ summary: 'Register a new account' })
-  @ApiCreatedResponse({ type: MessageResponseDto })
+  @ApiCreatedResponse({
+    type: MessageResponseDto,
+    example: messageExample(
+      'Registration successful. Check your email to verify your account.',
+    ),
+  })
   register(
     @Body() dto: RegisterDto,
     @Ip() ip: string,
@@ -52,7 +60,10 @@ export class RegistrationController {
    */
   @Get('verify-email')
   @ApiOperation({ summary: 'Verify an email address' })
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample('Email verified. You can now log in.'),
+  })
   verifyEmail(
     @Query() query: VerifyEmailQueryDto,
   ): Promise<{ message: string }> {
@@ -65,7 +76,12 @@ export class RegistrationController {
   @Post('resend-verification')
   @HttpCode(200)
   @ApiOperation({ summary: 'Re-send the verification email' })
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample(
+      'If the account exists and is not verified yet, a verification email has been sent.',
+    ),
+  })
   resendVerification(
     @Body() dto: ResendVerificationDto,
     @Ip() ip: string,

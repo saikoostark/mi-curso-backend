@@ -16,7 +16,10 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ApiStandardErrors } from '../../../common/http/api-standard-errors.decorator.js';
-import { MessageResponseDto } from '../../../common/http/message-response.dto.js';
+import {
+  MessageResponseDto,
+  messageExample,
+} from '../../../common/http/message-response.dto.js';
 import { CurrentUser } from '../../decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard.js';
@@ -77,7 +80,12 @@ export class AccountController {
     summary: 'Change the password',
     description: 'Revokes every session and forces a fresh login.',
   })
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample(
+      'Password changed. Please log in again on all devices.',
+    ),
+  })
   async changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,
@@ -99,7 +107,10 @@ export class AccountController {
     description:
       'Soft-deletes the account (restorable by an admin) and clears the refresh cookie.',
   })
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample('Account deleted.'),
+  })
   async deleteAccount(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: DeleteAccountDto,

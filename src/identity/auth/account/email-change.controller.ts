@@ -19,7 +19,10 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ApiStandardErrors } from '../../../common/http/api-standard-errors.decorator.js';
-import { MessageResponseDto } from '../../../common/http/message-response.dto.js';
+import {
+  MessageResponseDto,
+  messageExample,
+} from '../../../common/http/message-response.dto.js';
 import { CurrentUser } from '../../decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard.js';
@@ -116,7 +119,10 @@ export class EmailChangeController {
   @ApiBearerAuth('access-token')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Cancel a pending email change' })
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample('Email change cancelled.'),
+  })
   cancel(@CurrentUser() user: AuthenticatedUser): Promise<{ message: string }> {
     return this.emailChange.cancel(user.id);
   }

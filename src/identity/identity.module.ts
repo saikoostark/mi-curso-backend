@@ -10,9 +10,6 @@ import { UserAttribute } from './attributes/user-attribute.entity.js';
 import { AccountController } from './auth/account/account.controller.js';
 import { AccountDeletionService } from './auth/account/account-deletion.service.js';
 import { AccountService } from './auth/account/account.service.js';
-import { CreatorRequest } from './creator-requests/creator-request.entity.js';
-import { CreatorRequestsController } from './creator-requests/creator-requests.controller.js';
-import { CreatorRequestsService } from './creator-requests/creator-requests.service.js';
 import { EmailChangeController } from './auth/account/email-change.controller.js';
 import { EmailChangeService } from './auth/account/email-change.service.js';
 import { EmailChangeRequest } from './auth/account/entities/email-change-request.entity.js';
@@ -43,6 +40,7 @@ import { ACCESS_TOKEN_TTL_SECONDS } from './token/token.constants.js';
 import { UserProfile } from './users/user-profile.entity.js';
 import { UserProfilesService } from './users/user-profiles.service.js';
 import { UserProvisioningService } from './users/user-provisioning.service.js';
+import { UserRestoreService } from './users/user-restore.service.js';
 import { User } from './users/user.entity.js';
 import { UsersService } from './users/users.service.js';
 
@@ -78,7 +76,6 @@ import { UsersService } from './users/users.service.js';
       AuthToken,
       RefreshToken,
       EmailChangeRequest,
-      CreatorRequest,
       Attribute,
       UserAttribute,
       Group,
@@ -97,7 +94,6 @@ import { UsersService } from './users/users.service.js';
   ],
   controllers: [
     AccountController,
-    CreatorRequestsController,
     EmailChangeController,
     RecoveryController,
     RegistrationController,
@@ -110,7 +106,6 @@ import { UsersService } from './users/users.service.js';
     AttributesService,
     AuthMailerService,
     AuthTokenService,
-    CreatorRequestsService,
     EmailChangeService,
     EmailVerificationService,
     JwtAuthGuard,
@@ -126,12 +121,15 @@ import { UsersService } from './users/users.service.js';
     TokenCleanupService,
     UserProfilesService,
     UserProvisioningService,
+    UserRestoreService,
     UsersService,
   ],
   exports: [
     UsersService,
     UserProfilesService,
     UserProvisioningService,
+    // Shared undelete primitive: admin restore and self-service recovery.
+    UserRestoreService,
     PasswordService,
     AttributesService,
     // Account lifecycle and email primitives reused by the admin surface

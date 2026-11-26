@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { CreatorRequestsService } from '../../creator-requests/creator-requests.service.js';
 import { AuthTokenService } from '../../token/auth-token.service.js';
 import { RefreshTokenService } from '../../token/refresh-token.service.js';
 import { UsersService } from '../../users/users.service.js';
@@ -19,8 +18,6 @@ import { EmailChangeService } from './email-change.service.js';
  *   outlive the deletion.
  * - **Pending email changes**: the request row is dropped, so a restore never
  *   resurrects a change the user no longer asked for.
- * - **Pending creator applications**: undecided applications are dropped;
- *   reviewed history survives.
  *
  * Identifier reuse falls out of the partial unique indexes created with
  * `users.deletedAt` (see `AddUserSoftDelete`); restoring an account whose
@@ -33,7 +30,6 @@ export class AccountDeletionService {
     private readonly refreshTokens: RefreshTokenService,
     private readonly authTokens: AuthTokenService,
     private readonly emailChanges: EmailChangeService,
-    private readonly creatorRequests: CreatorRequestsService,
   ) {}
 
   /**
@@ -46,7 +42,6 @@ export class AccountDeletionService {
     await this.refreshTokens.purgeForUser(userId);
     await this.authTokens.purgeForUser(userId);
     await this.emailChanges.purgeForUser(userId);
-    await this.creatorRequests.purgePendingForUser(userId);
     await this.users.softDeleteById(userId);
   }
 }

@@ -8,19 +8,14 @@ import { AttributesService } from '../../identity/attributes/attributes.service.
 import { AccountDeletionService } from '../../identity/auth/account/account-deletion.service.js';
 import { EmailChangeService } from '../../identity/auth/account/email-change.service.js';
 import { EmailVerificationService } from '../../identity/auth/email-verification.service.js';
-import { PasswordResetService } from '../../identity/auth/password-reset.service.js';
 import type { AuthenticatedUser } from '../../identity/decorators/current-user.decorator.js';
 import { PasswordService } from '../../identity/password/password.service.js';
 import { AuthTokenService } from '../../identity/token/auth-token.service.js';
 import { RefreshTokenService } from '../../identity/token/refresh-token.service.js';
 import type { UpdateUserProfileChanges } from '../../identity/users/user-profiles.service.js';
 import { UserProvisioningService } from '../../identity/users/user-provisioning.service.js';
-import {
-  restoreConflict,
-  toUserConflict,
-  userUniqueViolation,
-} from '../../identity/users/user-conflict.util.js';
-import type { UserUniqueField } from '../../identity/users/user-conflict.util.js';
+import { UserRestoreService } from '../../identity/users/user-restore.service.js';
+import { toUserConflict } from '../../identity/users/user-conflict.util.js';
 import { toUserView, UserView } from '../../identity/users/user.view.js';
 import { USER_ERRORS } from '../../identity/users/users.error-codes.js';
 import { UsersService } from '../../identity/users/users.service.js';
@@ -83,7 +78,7 @@ export class AdminUsersService {
     private readonly emailVerification: EmailVerificationService,
     private readonly emailChanges: EmailChangeService,
     private readonly authTokens: AuthTokenService,
-    private readonly passwordReset: PasswordResetService,
+    private readonly userRestore: UserRestoreService,
   ) {}
 
   /**
@@ -283,35 +278,7 @@ export class AdminUsersService {
     const email = dto.email ?? user.email;
     const username = dto.username ?? user.username;
 
-    const conflicts = await this.findRestoreConflicts(id, email, username);
-    if (conflicts.length > 0) {
-      throw restoreConflict(conflicts);
-    }
-
-    const emailChanged = email !== user.email;
-    try {
-      await this.users.restore(id, {
-        email,
-        username,
-        emailVerifiedAt: emailChanged ? null : user.emailVerifiedAt,
-        // The pre-deletion password must not become valid again on its own.
-        passwordResetRequired: true,
-      });
-    } catch (error) {
-      const field = userUniqueViolation(error);
-      if (field) {
-        throw restoreConflict([field]);
-      }
-      throw error;
-    }
-
-    if (emailChanged) {
-      await this.emailVerification.sendVerificationTo(id, email);
-    }
-
-    // Always mail a fresh reset link: the account is restored but locked until
-    // the owner proves control of the mailbox.
-    await this.passwordReset.sendResetLink(id, email);
+    await this.userRestore.restore(user, { email, username });
 
     const restored = await this.users.getById(id);
     const profile = await this.adminProfiles.findProfile(id);
@@ -370,38 +337,6 @@ export class AdminUsersService {
     const target = await this.users.getById(id);
     this.superuserProtection.assertCanModify(actor, target);
     await this.attributes.revokeFromUser(id, key);
-  }
-
-  /**
-   * Collects the identifiers of a restore that an active account already owns.
-   *
-   * Only active holders conflict: soft-deleted accounts released their
-   * identifiers, so `findByEmail`/`findByUsername` (which exclude them) are the
-   * right authority here.
-   *
-   * @param id - Account being restored (its own rows never conflict).
-   * @param email - Identifier the account would get.
-   * @param username - Identifier the account would get.
-   * @returns Conflicting fields, newest-check order: email then username.
-   */
-  private async findRestoreConflicts(
-    id: string,
-    email: string,
-    username: string,
-  ): Promise<UserUniqueField[]> {
-    const conflicts: UserUniqueField[] = [];
-
-    const emailOwner = await this.users.findByEmail(email);
-    if (emailOwner && emailOwner.id !== id) {
-      conflicts.push('email');
-    }
-
-    const usernameOwner = await this.users.findByUsername(username);
-    if (usernameOwner && usernameOwner.id !== id) {
-      conflicts.push('username');
-    }
-
-    return conflicts;
   }
 
   /**

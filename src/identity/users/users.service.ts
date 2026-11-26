@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager } from 'typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { User } from './user.entity.js';
 import { USER_ERRORS } from './users.error-codes.js';
 
@@ -12,7 +12,6 @@ export interface CreateUserRecordInput {
   passwordHash: string;
   emailVerifiedAt: Date | null;
   isSuperuser: boolean;
-  isContentCreator: boolean;
 }
 
 /**
@@ -54,6 +53,23 @@ export class UsersService {
    */
   findByIdWithDeleted(id: string): Promise<User | null> {
     return this.repository.findOne({ where: { id }, withDeleted: true });
+  }
+
+  /**
+   * Finds the soft-deleted account owning an email address.
+   *
+   * Only tombstones match: active rows are excluded, and when an address was
+   * re-registered and deleted again (partial unique indexes allow repeated
+   * tombstones), the most recently deleted row wins.
+   *
+   * @param email - Normalized email address.
+   */
+  findDeletedByEmail(email: string): Promise<User | null> {
+    return this.repository.findOne({
+      where: { email, deletedAt: Not(IsNull()) },
+      withDeleted: true,
+      order: { deletedAt: 'DESC' },
+    });
   }
 
   /**
@@ -205,25 +221,6 @@ export class UsersService {
       { id: userId },
       { emailVerifiedAt: verifiedAt },
     );
-  }
-
-  /**
-   * Sets the content-creator capability flag.
-   *
-   * Only the creator-request review flow and the dedicated admin revocation
-   * endpoint call this; generic account updates deliberately cannot write it.
-   *
-   * @param userId - User id.
-   * @param isContentCreator - New capability state.
-   * @param manager - Optional transaction manager used by the review flow.
-   */
-  async setContentCreator(
-    userId: string,
-    isContentCreator: boolean,
-    manager?: EntityManager,
-  ): Promise<void> {
-    const repository = manager?.getRepository(User) ?? this.repository;
-    await repository.update({ id: userId }, { isContentCreator });
   }
 
   /**

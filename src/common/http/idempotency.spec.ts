@@ -18,7 +18,13 @@ describe('requireIdempotencyKey', () => {
   });
 
   it('rejects characters outside the safe set', () => {
-    for (const value of [' has space', 'quote"', 'slash/', 'emoji🙂', '-lead']) {
+    for (const value of [
+      ' has space',
+      'quote"',
+      'slash/',
+      'emoji🙂',
+      '-lead',
+    ]) {
       expect(() => requireIdempotencyKey(value)).toThrow(BadRequestException);
     }
   });

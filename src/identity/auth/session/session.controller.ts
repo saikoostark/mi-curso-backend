@@ -23,7 +23,10 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ApiStandardErrors } from '../../../common/http/api-standard-errors.decorator.js';
-import { MessageResponseDto } from '../../../common/http/message-response.dto.js';
+import {
+  MessageResponseDto,
+  messageExample,
+} from '../../../common/http/message-response.dto.js';
 import { CurrentUser } from '../../decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard.js';
@@ -125,7 +128,10 @@ export class SessionController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Log out everywhere' })
   @ApiBearerAuth('access-token')
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample('Logged out on all devices.'),
+  })
   @UseGuards(JwtAuthGuard)
   async logout(
     @CurrentUser() user: AuthenticatedUser,
@@ -191,7 +197,10 @@ export class SessionController {
   })
   @ApiBearerAuth('access-token')
   @ApiCookieAuth('refresh-cookie')
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample('Logged out of this device.'),
+  })
   @UseGuards(OptionalJwtAuthGuard)
   async logoutCurrent(
     @Req() request: Request,
@@ -213,7 +222,10 @@ export class SessionController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Log out of other devices' })
   @ApiBearerAuth('access-token')
-  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiOkResponse({
+    type: MessageResponseDto,
+    example: messageExample('Logged out of other devices.'),
+  })
   @UseGuards(JwtAuthGuard)
   logoutOthers(
     @CurrentUser() user: AuthenticatedUser,
