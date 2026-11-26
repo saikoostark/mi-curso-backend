@@ -55,7 +55,6 @@ describe('Catalogs (e2e)', () => {
       email: creatorEmail,
       username: `catalog_creator_${suffix}`,
       password: PASSWORD,
-      isContentCreator: true,
     });
 
     await grantAttributesDirectly(dataSource, adminId, [

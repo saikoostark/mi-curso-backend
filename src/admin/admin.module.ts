@@ -3,7 +3,6 @@ import { AdminAttributesModule } from './attributes/admin-attributes.module.js';
 import { AdminAuditModule } from './audit/admin-audit.module.js';
 import { AdminCatalogsModule } from './catalogs/admin-catalogs.module.js';
 import { AdminCoursesModule } from './courses/admin-courses.module.js';
-import { AdminCreatorRequestsModule } from './creator-requests/admin-creator-requests.module.js';
 import { AdminGroupsModule } from './groups/admin-groups.module.js';
 import { AdminUsersModule } from './users/admin-users.module.js';
 import { AdminWalletsModule } from './wallets/admin-wallets.module.js';
@@ -24,7 +23,6 @@ import { AdminWalletsModule } from './wallets/admin-wallets.module.js';
     AdminAuditModule,
     AdminCatalogsModule,
     AdminCoursesModule,
-    AdminCreatorRequestsModule,
     AdminGroupsModule,
     AdminUsersModule,
     AdminWalletsModule,

@@ -1,13 +1,8 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import type { EnrollmentsAccessService } from '../enrollments/enrollments-access.service.js';
 import type { AuthenticatedUser } from '../identity/decorators/current-user.decorator.js';
 import type { UsersService } from '../identity/users/users.service.js';
-import { User } from '../identity/users/user.entity.js';
 import type { CourseView } from './course.view.js';
 import { CoursesService } from './courses.service.js';
 import type { CoursesReadService } from './courses-read.service.js';
@@ -16,7 +11,6 @@ import { COURSE_ERRORS } from './courses.error-codes.js';
 const CREATOR: AuthenticatedUser = {
   id: 'creator-id',
   isSuperuser: false,
-  isContentCreator: true,
   jti: 'jti',
   accessExpiresAtMs: Date.now() + 60_000,
 };
@@ -66,33 +60,6 @@ function buildService(
 }
 
 describe('CoursesService', () => {
-  it('rejects course creation without the content-creator capability', async () => {
-    const service = buildService({});
-
-    await expect(
-      service.createForCreator(
-        { ...CREATOR, isContentCreator: false },
-        { title: 'Course', slug: 'course' },
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('rejects an admin-selected owner without the capability', async () => {
-    const service = buildService(
-      {},
-      {
-        getById: vi.fn().mockResolvedValue({ isContentCreator: false } as User),
-      },
-    );
-
-    await expect(
-      service.createForAdmin('regular-id', {
-        title: 'Course',
-        slug: 'course',
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
   it('allows anonymous reads only for published public courses', async () => {
     const service = buildService({
       detail: vi.fn().mockResolvedValue(courseView()),
@@ -153,7 +120,7 @@ describe('CoursesService', () => {
     );
 
     const result = await service.findVisible(
-      { ...CREATOR, id: 'learner-id', isContentCreator: false },
+      { ...CREATOR, id: 'learner-id' },
       'course-id',
     );
     expect(result.viewer).toEqual({
@@ -178,10 +145,7 @@ describe('CoursesService', () => {
     );
 
     await expect(
-      service.findVisible(
-        { ...CREATOR, id: 'learner-id', isContentCreator: false },
-        'course-id',
-      ),
+      service.findVisible({ ...CREATOR, id: 'learner-id' }, 'course-id'),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -251,7 +215,6 @@ describe('CoursesService', () => {
         {
           ...CREATOR,
           id: 'admin-id',
-          isContentCreator: false,
           isSuperuser: true,
         },
         'course-id',

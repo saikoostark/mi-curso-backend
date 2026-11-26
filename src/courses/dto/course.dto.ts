@@ -267,11 +267,11 @@ export class AdminListCoursesQueryDto extends ListCoursesQueryDto {
   catalogId?: string;
 }
 
-/** Admin creation additionally chooses a content-creator owner. */
+/** Admin creation additionally chooses the owning account. */
 export class AdminCreateCourseDto extends CreateCourseDto {
   @ApiProperty({
     format: 'uuid',
-    description: 'Verified account with the content-creator capability.',
+    description: 'Account that will own the created course.',
   })
   @IsUUID('4')
   ownerId: string;

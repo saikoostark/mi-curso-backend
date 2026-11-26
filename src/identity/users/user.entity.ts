@@ -15,9 +15,9 @@ import {
  * both uniqueness and login lookups are case-insensitive. A user cannot log in
  * until `emailVerifiedAt` is set; `isSuperuser` bypasses attribute checks
  * (see the ABAC phase) but never policy protections around superuser records.
- * `isContentCreator` is a separate capability flag: it is granted by the admin
- * creator-request review flow and is never writable through the generic user
- * update endpoints.
+ * `isContentCreator` is a retired capability column: the creator-application
+ * flow was removed and every authenticated user may create courses. The column
+ * stays for history and is no longer read or written by the application.
  *
  * Display data (first/last name, phone, bio and avatar URL) lives in the 1:1
  * `UserProfile` record (`user_profiles`), created together with the account by
@@ -67,9 +67,9 @@ export class User {
   isSuperuser: boolean;
 
   /**
-   * Whether this account may act as a content creator (create/manage courses
-   * and accept collaboration invitations). Granted only by approving a creator
-   * request; never settable through generic account updates.
+   * RETIRED capability column. The creator-application flow was removed; any
+   * authenticated account may create courses. The column stays for history
+   * and is no longer read or written by the application.
    */
   @Column({ type: 'boolean', default: false })
   isContentCreator: boolean;

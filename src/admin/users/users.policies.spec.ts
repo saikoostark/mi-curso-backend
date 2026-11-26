@@ -29,7 +29,6 @@ function makeActor(
   return {
     id: 'admin-1',
     isSuperuser: false,
-    isContentCreator: false,
     jti: 'test-jti',
     accessExpiresAtMs: Date.now() + 900_000,
     ...overrides,

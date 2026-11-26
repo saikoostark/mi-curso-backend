@@ -26,7 +26,6 @@ import type { AuthenticatedUser } from '../../identity/decorators/current-user.d
 import { OptionalCurrentUser } from '../../identity/decorators/optional-current-user.decorator.js';
 import { JwtAuthGuard } from '../../identity/guards/jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from '../../identity/guards/optional-jwt-auth.guard.js';
-import { ContentCreatorGuard } from '../guards/content-creator.guard.js';
 import { CurriculumService } from './curriculum.service.js';
 import {
   CreateLessonDto,
@@ -79,12 +78,12 @@ export class CurriculumController {
   /**
    * Appends a section.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param dto - Section fields.
    */
   @Post('sections')
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a section' })
   @ApiCreatedResponse({ type: SectionResponseDto })
@@ -99,12 +98,12 @@ export class CurriculumController {
   /**
    * Replaces the section order.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param dto - Every section id in the new order.
    */
   @Put('sections/order')
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Reorder course sections' })
   @ApiOkResponse({ type: CurriculumResponseDto })
@@ -119,13 +118,13 @@ export class CurriculumController {
   /**
    * Renames a section.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param sectionId - Section id.
    * @param dto - Fields to change.
    */
   @Patch('sections/:sectionId')
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a section' })
   @ApiOkResponse({ type: SectionResponseDto })
@@ -141,13 +140,13 @@ export class CurriculumController {
   /**
    * Deletes a section and its lessons.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param sectionId - Section id.
    */
   @Delete('sections/:sectionId')
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a section' })
   @ApiOkResponse({ type: MessageResponseDto })
@@ -163,13 +162,13 @@ export class CurriculumController {
   /**
    * Appends a lesson.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param sectionId - Section id.
    * @param dto - Lesson fields.
    */
   @Post('sections/:sectionId/lessons')
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a lesson' })
   @ApiCreatedResponse({ type: LessonResponseDto })
@@ -185,13 +184,13 @@ export class CurriculumController {
   /**
    * Replaces the lesson order inside one section.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param sectionId - Section id.
    * @param dto - Every lesson id of the section in the new order.
    */
   @Put('sections/:sectionId/lessons/order')
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Reorder lessons in a section' })
   @ApiOkResponse({ type: CurriculumResponseDto })
@@ -212,14 +211,14 @@ export class CurriculumController {
   /**
    * Changes a lesson.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param sectionId - Section id.
    * @param lessonId - Lesson id.
    * @param dto - Fields to change.
    */
   @Patch('sections/:sectionId/lessons/:lessonId')
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a lesson' })
   @ApiOkResponse({ type: LessonResponseDto })
@@ -242,14 +241,14 @@ export class CurriculumController {
   /**
    * Deletes a lesson.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param courseId - Course id.
    * @param sectionId - Section id.
    * @param lessonId - Lesson id.
    */
   @Delete('sections/:sectionId/lessons/:lessonId')
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a lesson' })
   @ApiOkResponse({ type: MessageResponseDto })

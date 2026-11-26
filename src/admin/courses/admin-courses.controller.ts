@@ -97,13 +97,13 @@ export class AdminCoursesController {
   }
 
   /**
-   * Creates a draft for a selected content creator.
+   * Creates a draft owned by a selected account.
    *
    * @param dto - Course fields and owner.
    */
   @Post()
   @UseGuards(CanCreateCourses)
-  @ApiOperation({ summary: 'Create a course for a content creator' })
+  @ApiOperation({ summary: 'Create a course for an account' })
   @ApiCreatedResponse({ type: CourseResponseDto })
   async create(@Body() dto: AdminCreateCourseDto) {
     return this.courses.create(dto);

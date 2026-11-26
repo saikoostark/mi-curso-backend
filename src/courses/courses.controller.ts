@@ -39,13 +39,12 @@ import {
   UpdateCourseDto,
 } from './dto/course.dto.js';
 import { CoursesService } from './courses.service.js';
-import { ContentCreatorGuard } from './guards/content-creator.guard.js';
 
 /**
  * Self-service course management (`/courses`).
  *
  * Public users may read a published, public course by id. Creating or changing
- * a course requires an authenticated content creator and enforces ownership;
+ * a course requires an authenticated caller and enforces ownership;
  * drafts, private courses and archives remain visible to their owner.
  */
 @ApiTags('Courses')
@@ -137,11 +136,11 @@ export class CoursesController {
   /**
    * Creates a draft owned by the caller.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param dto - Course fields.
    */
   @Post()
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a course draft' })
   @ApiCreatedResponse({ type: CourseResponseDto })
@@ -149,18 +148,18 @@ export class CoursesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body() dto: CreateCourseDto,
   ) {
-    return this.courses.createForCreator(actor, dto);
+    return this.courses.createForOwner(actor, dto);
   }
 
   /**
    * Updates a course owned by the caller.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param id - Course id.
    * @param dto - Fields to change.
    */
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update my course' })
   @ApiOkResponse({ type: CourseResponseDto })
@@ -175,12 +174,12 @@ export class CoursesController {
   /**
    * Soft-deletes a course owned by the caller.
    *
-   * @param actor - Authenticated content creator.
+   * @param actor - Authenticated user.
    * @param id - Course id.
    */
   @Delete(':id')
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard, ContentCreatorGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete my course' })
   @ApiOkResponse({ type: MessageResponseDto })

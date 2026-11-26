@@ -22,7 +22,7 @@ import { TOKEN_ERRORS } from '../token/token.error-codes.js';
  * state — JTI denylist first, then the per-user "revoked before" watermark —
  * so logout-all and password changes invalidate access tokens immediately. The
  * account is then loaded so deleted users lose access at once and guards see
- * the `isSuperuser`/`isContentCreator` flags; on success the caller is attached
+ * the `isSuperuser` flag; on success the caller is attached
  * to the request as `request.user`.
  */
 @Injectable()
@@ -84,7 +84,6 @@ export class JwtAuthGuard implements CanActivate {
     request.user = {
       id: user.id,
       isSuperuser: user.isSuperuser,
-      isContentCreator: user.isContentCreator,
       jti: payload.jti,
       accessExpiresAtMs: payload.exp * 1000,
     };

@@ -20,7 +20,6 @@ function makeUser(overrides: Partial<User> = {}): User {
     passwordHash: 'stored-hash',
     emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
     isSuperuser: false,
-    isContentCreator: false,
     passwordResetRequired: false,
     deletedAt: null,
     createdAt: new Date('2026-01-01T00:00:00Z'),

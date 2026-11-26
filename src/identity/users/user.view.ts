@@ -57,13 +57,6 @@ export class UserView extends UserProfileView {
   @ApiProperty({ example: false })
   isSuperuser: boolean;
 
-  @ApiProperty({
-    example: false,
-    description:
-      'Whether the account may act as a content creator. Granted by creator-request approval.',
-  })
-  isContentCreator: boolean;
-
   @ApiProperty({ example: true })
   emailVerified: boolean;
 
@@ -90,7 +83,6 @@ export interface UserViewRow {
   email: string;
   username: string;
   isSuperuser: boolean;
-  isContentCreator: boolean;
   emailVerifiedAt: Date | string | null;
   deletedAt: Date | string | null;
   createdAt: Date | string;
@@ -137,7 +129,6 @@ export function toUserView(user: User, profile: UserProfile | null): UserView {
     email: user.email,
     username: user.username,
     isSuperuser: user.isSuperuser,
-    isContentCreator: user.isContentCreator,
     emailVerifiedAt: user.emailVerifiedAt,
     deletedAt: user.deletedAt,
     createdAt: user.createdAt,
@@ -166,7 +157,6 @@ export function toUserViewFromRow(row: UserViewRow): UserView {
     bio: row.bio,
     avatarUrl: row.avatarUrl,
     isSuperuser: row.isSuperuser,
-    isContentCreator: row.isContentCreator,
     emailVerified: row.emailVerifiedAt !== null,
     deletedAt: row.deletedAt ? new Date(row.deletedAt).toISOString() : null,
     createdAt: new Date(row.createdAt).toISOString(),

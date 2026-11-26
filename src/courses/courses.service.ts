@@ -49,10 +49,11 @@ export interface UpdateCourseInput {
 /**
  * Course write use cases.
  *
- * Self-service writes require the caller's `isContentCreator` capability and
- * ownership; administrative writes are authorized by concrete capability
- * guards in the admin module and intentionally bypass ownership. One creator
- * owns 100% of a course; collaborator authors arrive in a later phase.
+ * Self-service writes are open to any authenticated caller; ownership is
+ * enforced per course (owner or superuser). Administrative writes are
+ * authorized by concrete capability guards in the admin module and
+ * intentionally bypass ownership. One owner owns 100% of a course;
+ * collaborator authors arrive in a later phase.
  */
 @Injectable()
 export class CoursesService {
@@ -66,47 +67,31 @@ export class CoursesService {
   /**
    * Creates a draft owned by the caller.
    *
-   * @param actor - Authenticated content creator (or superuser).
+   * @param actor - Authenticated caller (the draft is owned by them).
    * @param input - Course fields.
    * @returns The created course.
    */
-  async createForCreator(
+  async createForOwner(
     actor: AuthenticatedUser,
     input: CreateCourseInput,
   ): Promise<CourseView> {
-    if (!actor.isContentCreator && !actor.isSuperuser) {
-      throw new ForbiddenException({
-        code: COURSE_ERRORS.contentCreatorRequired,
-        message:
-          'An approved content creator account is required to create courses.',
-      });
-    }
-
     return this.create(actor.id, input);
   }
 
   /**
-   * Creates a draft owned by a chosen content creator.
+   * Creates a draft owned by a chosen account.
    *
    * @param ownerId - Target account id.
    * @param input - Course fields.
    * @returns The created course.
    * @throws NotFoundException when the owner does not exist.
-   * @throws BadRequestException when the owner is not a content creator.
    */
   async createForAdmin(
     ownerId: string,
     input: CreateCourseInput,
   ): Promise<CourseView> {
     const owner = await this.users.getById(ownerId);
-    if (!owner.isContentCreator) {
-      throw new BadRequestException({
-        code: COURSE_ERRORS.ownerNotCreator,
-        message: 'The selected owner is not an approved content creator.',
-      });
-    }
-
-    return this.create(ownerId, input);
+    return this.create(owner.id, input);
   }
 
   /**
@@ -218,8 +203,7 @@ export class CoursesService {
       isOwner,
       enrollmentStatus: enrollment,
       canAccessContent: isManager || enrollment === 'active',
-      isPurchasable:
-        isPubliclyReadable && !isOwner && enrollment !== 'active',
+      isPurchasable: isPubliclyReadable && !isOwner && enrollment !== 'active',
     };
     return course;
   }

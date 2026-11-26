@@ -26,7 +26,7 @@ export const COURSE_VISIBILITIES = ['public', 'private'] as const;
 export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
 
 /**
- * A course owned by one content creator.
+ * A course owned by one account.
  *
  * `enrollmentCount` is a denormalized read model that the commerce phase will
  * maintain transactionally; it is never writable through the course API.

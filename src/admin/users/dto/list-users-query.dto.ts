@@ -88,15 +88,6 @@ export class ListUsersQueryDto extends PaginationQueryDto {
   isSuperuser?: boolean;
 
   @ApiPropertyOptional({
-    type: Boolean,
-    description: 'Filter by the content-creator flag.',
-  })
-  @Transform(parseBoolean)
-  @IsOptional()
-  @IsBoolean()
-  isContentCreator?: boolean;
-
-  @ApiPropertyOptional({
     enum: ['createdAt', 'email', 'username'],
     default: 'createdAt',
     description: 'Sort column (whitelisted).',

@@ -39,13 +39,11 @@ describe('Course curriculum (e2e)', () => {
       email: creatorEmail,
       username: `curriculum_creator_${suffix}`,
       password: PASSWORD,
-      isContentCreator: true,
     });
     await seedVerifiedUser(dataSource, {
       email: otherCreatorEmail,
       username: `curriculum_other_${suffix}`,
       password: PASSWORD,
-      isContentCreator: true,
     });
     await seedVerifiedUser(dataSource, {
       email: regularEmail,
@@ -265,7 +263,7 @@ describe('Course curriculum (e2e)', () => {
     expect(unknown.body.error.code).toBe(CURRICULUM_ERRORS.orderMismatch);
   });
 
-  it('enforces content-creator and course ownership rules', async () => {
+  it('enforces course ownership rules', async () => {
     const course = await createCourse(app, creatorToken, {
       title: 'Owned course',
       slug: 'owned-course',
@@ -277,9 +275,7 @@ describe('Course curriculum (e2e)', () => {
       .set(bearer(regularToken))
       .send({ title: 'Blocked' })
       .expect(403);
-    expect(regularDenied.body.error.code).toBe(
-      COURSE_ERRORS.contentCreatorRequired,
-    );
+    expect(regularDenied.body.error.code).toBe(COURSE_ERRORS.courseForbidden);
 
     const outsiderDenied = await request(app.getHttpServer())
       .post(`/courses/${course.id}/sections`)

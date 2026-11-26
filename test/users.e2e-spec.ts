@@ -182,21 +182,6 @@ describe('Users admin (e2e)', () => {
     expect(JSON.stringify(injected.body.error.details)).toContain(
       'isSuperuser',
     );
-
-    const injectedCreator = await request(app.getHttpServer())
-      .post('/users')
-      .set(bearer(token))
-      .send({
-        email: other.email,
-        username: other.username,
-        password: PASSWORD,
-        passwordConfirm: PASSWORD,
-        isContentCreator: true,
-      })
-      .expect(400);
-    expect(injectedCreator.body.error.code).toBe(
-      COMMON_ERROR_CODES.validationFailed,
-    );
   });
 
   it('lists, pages and reads users', async () => {
@@ -287,15 +272,11 @@ describe('Users admin (e2e)', () => {
 
     const alice = uniqueIdentity('alice');
     const bob = uniqueIdentity('bob');
-    const aliceProfile = await createViaApi(token, alice, {
+    await createViaApi(token, alice, {
       firstName: 'Alice',
       lastName: 'Smith',
     });
     await createViaApi(token, bob, { firstName: 'Bob', lastName: 'Jones' });
-    await dataSource.query(
-      'UPDATE "users" SET "isContentCreator" = true WHERE "id" = $1',
-      [aliceProfile.id],
-    );
 
     // Unverified users only exist through self-registration.
     const carol = uniqueIdentity('carol');
@@ -354,15 +335,6 @@ describe('Users admin (e2e)', () => {
       superusers.body.data.page.map((user: { email: string }) => user.email),
     ).toEqual([root.email]);
 
-    const creators = await request(app.getHttpServer())
-      .get('/users')
-      .query({ isContentCreator: 'true' })
-      .set(bearer(token))
-      .expect(200);
-    expect(
-      creators.body.data.page.map((user: { email: string }) => user.email),
-    ).toEqual([alice.email]);
-
     // Filters combine, and sorting is deterministic and whitelisted.
     const sorted = await request(app.getHttpServer())
       .get('/users')
@@ -384,7 +356,6 @@ describe('Users admin (e2e)', () => {
       { order: 'sideways' },
       { emailVerified: 'maybe' },
       { isSuperuser: 'yes' },
-      { isContentCreator: 'yes' },
     ]) {
       await request(app.getHttpServer())
         .get('/users')
@@ -454,16 +425,6 @@ describe('Users admin (e2e)', () => {
       .set(bearer(token))
       .send({ username: null })
       .expect(400);
-
-    // The creator flag has its own review/revocation endpoints.
-    const injectedFlag = await request(app.getHttpServer())
-      .patch(`/users/${profile.id}`)
-      .set(bearer(token))
-      .send({ isContentCreator: true })
-      .expect(400);
-    expect(injectedFlag.body.error.code).toBe(
-      COMMON_ERROR_CODES.validationFailed,
-    );
 
     // ...while nullable profile fields can.
     const cleared = await request(app.getHttpServer())

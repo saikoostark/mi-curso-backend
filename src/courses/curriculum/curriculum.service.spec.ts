@@ -12,7 +12,6 @@ import type { CurriculumView } from './curriculum.view.js';
 const OWNER: AuthenticatedUser = {
   id: 'owner-id',
   isSuperuser: false,
-  isContentCreator: true,
   jti: 'jti',
   accessExpiresAtMs: Date.now() + 60_000,
 };

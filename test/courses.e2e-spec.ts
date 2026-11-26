@@ -32,7 +32,6 @@ describe('Courses (e2e)', () => {
   let readerToken: string;
   let creatorToken: string;
   let secondCreatorToken: string;
-  let regularToken: string;
 
   const suffix = randomUUID().slice(0, 8);
   const adminEmail = `course_admin_${suffix}@example.com`;
@@ -62,13 +61,11 @@ describe('Courses (e2e)', () => {
       email: creatorEmail,
       username: `course_creator_${suffix}`,
       password: PASSWORD,
-      isContentCreator: true,
     });
     secondCreatorId = await seedVerifiedUser(dataSource, {
       email: secondCreatorEmail,
       username: `course_creator2_${suffix}`,
       password: PASSWORD,
-      isContentCreator: true,
     });
     regularId = await seedVerifiedUser(dataSource, {
       email: regularEmail,
@@ -88,7 +85,6 @@ describe('Courses (e2e)', () => {
     readerToken = await loginForToken(app, readerEmail, PASSWORD);
     creatorToken = await loginForToken(app, creatorEmail, PASSWORD);
     secondCreatorToken = await loginForToken(app, secondCreatorEmail, PASSWORD);
-    regularToken = await loginForToken(app, regularEmail, PASSWORD);
   });
 
   afterAll(async () => {
@@ -101,14 +97,7 @@ describe('Courses (e2e)', () => {
     await clearCatalogKeys();
   });
 
-  it('creates drafts for content creators only and enforces ownership', async () => {
-    const denied = await request(app.getHttpServer())
-      .post('/courses')
-      .set(bearer(regularToken))
-      .send({ title: 'Not allowed', slug: 'not-allowed' })
-      .expect(403);
-    expect(denied.body.error.code).toBe(COURSE_ERRORS.contentCreatorRequired);
-
+  it('creates drafts for any authenticated user and enforces ownership', async () => {
     const created = await request(app.getHttpServer())
       .post('/courses')
       .set(bearer(creatorToken))
@@ -367,16 +356,16 @@ describe('Courses (e2e)', () => {
       .set(bearer(adminToken))
       .expect(404);
 
-    const ownerNotCreator = await request(app.getHttpServer())
+    const adminChoosesOwner = await request(app.getHttpServer())
       .post('/admin/courses')
       .set(bearer(adminToken))
       .send({
         ownerId: regularId,
-        title: 'Invalid owner',
-        slug: 'invalid-owner',
+        title: 'Admin-owned course',
+        slug: 'admin-owned-course',
       })
-      .expect(400);
-    expect(ownerNotCreator.body.error.code).toBe(COURSE_ERRORS.ownerNotCreator);
+      .expect(201);
+    expect(adminChoosesOwner.body.data.ownerId).toBe(regularId);
   });
 
   it('lists only published public courses for anonymous discovery', async () => {

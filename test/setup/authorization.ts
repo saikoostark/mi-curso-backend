@@ -10,7 +10,6 @@ export interface SeedUserInput {
   username: string;
   password: string;
   isSuperuser?: boolean;
-  isContentCreator?: boolean;
 }
 
 /**
@@ -38,7 +37,7 @@ export async function truncateForAuthorization(
  * themselves.
  *
  * @param dataSource - Application data source (test database).
- * @param input - Email/username/password and the superuser/content-creator flags.
+ * @param input - Email/username/password and the superuser flag.
  * @returns The new user's id.
  */
 export async function seedVerifiedUser(
@@ -47,16 +46,10 @@ export async function seedVerifiedUser(
 ): Promise<string> {
   const passwordHash = await hashPassword(input.password);
   const rows = await dataSource.query<{ id: string }[]>(
-    `INSERT INTO "users" ("email", "username", "passwordHash", "emailVerifiedAt", "isSuperuser", "isContentCreator")
-     VALUES ($1, $2, $3, now(), $4, $5)
+    `INSERT INTO "users" ("email", "username", "passwordHash", "emailVerifiedAt", "isSuperuser")
+     VALUES ($1, $2, $3, now(), $4)
      RETURNING "id"`,
-    [
-      input.email,
-      input.username,
-      passwordHash,
-      input.isSuperuser ?? false,
-      input.isContentCreator ?? false,
-    ],
+    [input.email, input.username, passwordHash, input.isSuperuser ?? false],
   );
 
   // Accounts and profiles are born together; the profile row is all-null here.

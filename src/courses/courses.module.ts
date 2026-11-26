@@ -12,7 +12,6 @@ import { CurriculumController } from './curriculum/curriculum.controller.js';
 import { CurriculumReadService } from './curriculum/curriculum-read.service.js';
 import { CurriculumService } from './curriculum/curriculum.service.js';
 import { Lesson } from './curriculum/lesson.entity.js';
-import { ContentCreatorGuard } from './guards/content-creator.guard.js';
 
 /**
  * The course core: owner-facing CRUD, public visibility rules and the read
@@ -37,7 +36,6 @@ import { ContentCreatorGuard } from './guards/content-creator.guard.js';
     CoursesReadService,
     CurriculumService,
     CurriculumReadService,
-    ContentCreatorGuard,
   ],
   exports: [CoursesService, CoursesReadService, CurriculumService],
 })

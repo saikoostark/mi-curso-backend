@@ -84,7 +84,6 @@ describe('UserProvisioningService', () => {
         passwordHash: 'hash',
         emailVerifiedAt: null,
         isSuperuser: false,
-        isContentCreator: false,
       },
       expect.anything(),
     );
@@ -121,7 +120,6 @@ describe('UserProvisioningService', () => {
       expect.objectContaining({
         emailVerifiedAt: expect.any(Date),
         isSuperuser: false,
-        isContentCreator: false,
       }),
       expect.anything(),
     );
@@ -138,7 +136,6 @@ describe('UserProvisioningService', () => {
       expect.objectContaining({
         emailVerifiedAt: expect.any(Date),
         isSuperuser: true,
-        isContentCreator: false,
       }),
       expect.anything(),
     );

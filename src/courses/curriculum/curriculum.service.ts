@@ -55,8 +55,7 @@ export interface UpdateLessonInput {
 /**
  * Curriculum write use cases and the visibility-aware read.
  *
- * Writes require the course owner (or a superuser); `ContentCreatorGuard`
- * already rejects accounts without the capability at the route. Every write
+ * Writes require the course owner (or a superuser). Every write
  * locks the parent course row so concurrent creates cannot interleave positions.
  * Reads follow the course visibility rules and withhold non-preview lesson
  * content from readers who are not the owner or a superuser.
@@ -88,8 +87,7 @@ export class CurriculumService {
     const course = await this.courses.findVisible(actor, courseId);
     const viewer = course.viewer;
     const isManager =
-      actor !== undefined &&
-      (actor.id === course.ownerId || actor.isSuperuser);
+      actor !== undefined && (actor.id === course.ownerId || actor.isSuperuser);
 
     return this.reads.curriculum(courseId, {
       isManager,
