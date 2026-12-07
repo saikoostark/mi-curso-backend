@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import type { Repository } from 'typeorm';
 import type { StorageService } from '../storage/storage.service.js';
 import type { MediaAsset } from '../media/media.entity.js';
-import { TranscodeService } from './transcode.service.js';
+import { TranscodeService, ladderFor } from './transcode.service.js';
 
 vi.mock('node:child_process', () => ({
   spawn: vi.fn(),
@@ -39,11 +39,17 @@ function asset(partial: Partial<MediaAsset> = {}): MediaAsset {
   } as MediaAsset;
 }
 
+/** Minimal child-process shape used by the service under test. */
+interface FakeChild extends EventEmitter {
+  stdout: EventEmitter;
+  stderr: EventEmitter;
+}
+
 /** Creates a fake child process whose streams are EventEmitters. */
-function fakeChild(): ReturnType<typeof spawn> {
-  const child = new EventEmitter() as unknown as ReturnType<typeof spawn>;
-  (child as unknown as { stdout: EventEmitter }).stdout = new EventEmitter();
-  (child as unknown as { stderr: EventEmitter }).stderr = new EventEmitter();
+function fakeChild(): FakeChild {
+  const child = new EventEmitter() as FakeChild;
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
   return child;
 }
 
@@ -98,9 +104,22 @@ async function buildService(
 describe('TranscodeService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(spawnSync).mockReturnValue({
-      stdout: '10.0\n',
-    } as ReturnType<typeof spawnSync>);
+    vi.mocked(spawnSync).mockImplementation(((
+      _command: string,
+      args?: readonly string[],
+    ) => {
+      const joined = (args ?? []).join(' ');
+      if (joined.includes('format=duration')) {
+        return { stdout: '10.0\n' };
+      }
+      if (joined.includes('stream=height')) {
+        return { stdout: '720\n' };
+      }
+      if (joined.includes('stream=index')) {
+        return { stdout: '1\n' };
+      }
+      return { stdout: '' };
+    }) as unknown as typeof spawnSync);
   });
 
   it('transcodes an uploaded video to ready with the public playlist', async () => {
@@ -112,7 +131,7 @@ describe('TranscodeService', () => {
         child.stdout.emit('data', Buffer.from('out_time_ms=5000000\n'));
         child.emit('close', 0);
       });
-      return child;
+      return child as unknown as ReturnType<typeof spawn>;
     });
 
     await service.transcode('asset-id');
@@ -128,9 +147,56 @@ describe('TranscodeService', () => {
         status: 'ready',
         progress: 100,
         durationSeconds: 10,
-        playbackUrl: 'http://pub/hls/asset-id/index.m3u8',
+        playbackUrl: 'http://pub/hls/asset-id/master.m3u8',
       }),
     );
+  });
+
+  it('encodes a 144p-720p ladder with a master playlist', async () => {
+    const { service } = await buildService();
+    const calls: string[][] = [];
+
+    vi.mocked(spawn).mockImplementation(((
+      _command: string,
+      args?: readonly string[],
+    ) => {
+      calls.push([...(args ?? [])]);
+      const child = fakeChild();
+      setImmediate(() => child.emit('close', 0));
+      return child;
+    }) as unknown as typeof spawn);
+
+    await service.transcode('asset-id');
+
+    const args = calls[0].join(' ');
+    for (const height of [144, 240, 360, 480, 720]) {
+      expect(args).toContain(`scale=-2:${height}`);
+    }
+    expect(args).toContain('v:0,a:0');
+    expect(args).toContain('-master_pl_name master.m3u8');
+    expect(args).toContain('-force_key_frames expr:gte(t,n_forced*4)');
+  });
+
+  it('drops rungs above the source and keeps an odd source height even', () => {
+    expect(ladderFor(720).map((rung) => rung.height)).toEqual([
+      144, 240, 360, 480, 720,
+    ]);
+    expect(ladderFor(1080).map((rung) => rung.height)).toEqual([
+      144, 240, 360, 480, 720, 1080,
+    ]);
+    expect(ladderFor(2160).map((rung) => rung.height)).toEqual([
+      144, 240, 360, 480, 720, 1080, 1440, 2160,
+    ]);
+    expect(ladderFor(4000).map((rung) => rung.height)).toEqual([
+      144, 240, 360, 480, 720, 1080, 1440, 2160,
+    ]);
+    expect(ladderFor(480).map((rung) => rung.height)).toEqual([
+      144, 240, 360, 480,
+    ]);
+    expect(ladderFor(600).map((rung) => rung.height)).toEqual([
+      144, 240, 360, 480, 600,
+    ]);
+    expect(ladderFor(101).map((rung) => rung.height)).toEqual([100]);
   });
 
   it('reports progress while ffmpeg runs', async () => {
@@ -142,7 +208,7 @@ describe('TranscodeService', () => {
         child.stdout.emit('data', Buffer.from('out_time_ms=5000000\n'));
         child.emit('close', 0);
       });
-      return child;
+      return child as unknown as ReturnType<typeof spawn>;
     });
 
     await service.transcode('asset-id');
@@ -159,7 +225,7 @@ describe('TranscodeService', () => {
         child.stderr.emit('data', Buffer.from('boom'));
         child.emit('close', 1);
       });
-      return child;
+      return child as unknown as ReturnType<typeof spawn>;
     });
 
     await service.transcode('asset-id');

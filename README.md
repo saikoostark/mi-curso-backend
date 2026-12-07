@@ -103,7 +103,9 @@ enrollment and decrement the denormalized `enrollmentCount`.
 3. `POST /media/uploads/:id/complete` verifies the object with a HEAD, marks images/files
    `ready`, and publishes `media.video.uploaded` for videos.
 4. The separate worker process consumes the durable `media.transcode` queue, runs ffmpeg
-   into a 720p HLS ladder (4-second segments), uploads `hls/<assetId>/…` back, and
+   into a 144p–4K ABR ladder (4-second aligned segments, `master.m3u8` plus one
+   `stream_<n>/index.m3u8` per rung capped at the source height), uploads
+   `hls/<assetId>/…` back, and
    advances `status`/`progress` so the client can poll `GET /media/:id`.
 
 The worker must run from the compiled build (`node dist/worker`): Nest's DI relies on
