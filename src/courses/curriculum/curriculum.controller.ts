@@ -28,6 +28,7 @@ import { JwtAuthGuard } from '../../identity/guards/jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from '../../identity/guards/optional-jwt-auth.guard.js';
 import { CurriculumService } from './curriculum.service.js';
 import {
+  AttachMediaDto,
   CreateLessonDto,
   CreateSectionDto,
   ReorderLessonsDto,
@@ -235,6 +236,66 @@ export class CurriculumController {
       sectionId,
       lessonId,
       dto,
+    );
+  }
+
+  /**
+   * Attaches an uploaded image or file to a lesson.
+   *
+   * @param actor - Authenticated user.
+   * @param courseId - Course id.
+   * @param sectionId - Section id.
+   * @param lessonId - Lesson id.
+   * @param dto - Asset to attach.
+   */
+  @Post('sections/:sectionId/lessons/:lessonId/attachments')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Attach an image or file to a lesson' })
+  @ApiCreatedResponse({ type: CurriculumResponseDto })
+  async attachMedia(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Param('sectionId', ParseUUIDPipe) sectionId: string,
+    @Param('lessonId', ParseUUIDPipe) lessonId: string,
+    @Body() dto: AttachMediaDto,
+  ) {
+    return this.curriculum.attachMedia(
+      actor,
+      courseId,
+      sectionId,
+      lessonId,
+      dto.mediaAssetId,
+    );
+  }
+
+  /**
+   * Detaches one image or file from a lesson.
+   *
+   * @param actor - Authenticated user.
+   * @param courseId - Course id.
+   * @param sectionId - Section id.
+   * @param lessonId - Lesson id.
+   * @param attachmentId - Attachment row id.
+   */
+  @Delete('sections/:sectionId/lessons/:lessonId/attachments/:attachmentId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Detach an image or file from a lesson' })
+  @ApiOkResponse({ type: CurriculumResponseDto })
+  async detachMedia(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Param('sectionId', ParseUUIDPipe) sectionId: string,
+    @Param('lessonId', ParseUUIDPipe) lessonId: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+  ) {
+    return this.curriculum.detachMedia(
+      actor,
+      courseId,
+      sectionId,
+      lessonId,
+      attachmentId,
     );
   }
 

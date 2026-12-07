@@ -1,11 +1,14 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import type { AuthenticatedUser } from '../../identity/decorators/current-user.decorator.js';
+import { MediaAsset } from '../../media/media.entity.js';
+import { MEDIA_ERRORS } from '../../media/media.error-codes.js';
 import { Course } from '../course.entity.js';
 import { COURSE_ERRORS } from '../courses.error-codes.js';
 import { CoursesService } from '../courses.service.js';
@@ -22,6 +25,7 @@ import {
   toLessonView,
   toSectionView,
 } from './curriculum.view.js';
+import { LessonAttachment } from './lesson-attachment.entity.js';
 import { Lesson } from './lesson.entity.js';
 
 /** Fields accepted when creating a section. */
@@ -39,6 +43,7 @@ export interface CreateLessonInput {
   title: string;
   description?: string | null;
   videoUrl?: string | null;
+  videoAssetId?: string | null;
   durationSeconds?: number | null;
   isPreview?: boolean;
 }
@@ -48,6 +53,7 @@ export interface UpdateLessonInput {
   title?: string;
   description?: string | null;
   videoUrl?: string | null;
+  videoAssetId?: string | null;
   durationSeconds?: number | null;
   isPreview?: boolean;
 }
@@ -218,6 +224,10 @@ export class CurriculumService {
       await lockCourse(manager, courseId);
       await getSection(manager, courseId, sectionId);
 
+      if (input.videoAssetId != null) {
+        await assertVideoAsset(manager, actor, input.videoAssetId);
+      }
+
       const repository = manager.getRepository(Lesson);
       const position = await nextPosition(
         repository.createQueryBuilder('lesson'),
@@ -231,6 +241,7 @@ export class CurriculumService {
           title: input.title,
           description: input.description ?? null,
           videoUrl: input.videoUrl ?? null,
+          videoAssetId: input.videoAssetId ?? null,
           durationSeconds: input.durationSeconds ?? null,
           isPreview: input.isPreview ?? false,
           position,
@@ -281,6 +292,12 @@ export class CurriculumService {
       if (input.videoUrl !== undefined) {
         lesson.videoUrl = input.videoUrl;
       }
+      if (input.videoAssetId !== undefined) {
+        if (input.videoAssetId !== null) {
+          await assertVideoAsset(manager, actor, input.videoAssetId);
+        }
+        lesson.videoAssetId = input.videoAssetId;
+      }
       if (input.durationSeconds !== undefined) {
         lesson.durationSeconds = input.durationSeconds;
       }
@@ -320,6 +337,106 @@ export class CurriculumService {
         throw lessonNotFound();
       }
     });
+  }
+
+  /**
+   * Attaches an uploaded image or file to one lesson.
+   *
+   * The asset must belong to the caller (or the caller must be a superuser)
+   * and be an image/file: videos become the lesson's managed video instead.
+   * Re-attaching the same asset is idempotent.
+   *
+   * @param actor - Course owner or superuser.
+   * @param courseId - Course id.
+   * @param sectionId - Section id.
+   * @param lessonId - Lesson id.
+   * @param mediaAssetId - Asset to attach.
+   * @returns The refreshed curriculum.
+   */
+  async attachMedia(
+    actor: AuthenticatedUser,
+    courseId: string,
+    sectionId: string,
+    lessonId: string,
+    mediaAssetId: string,
+  ): Promise<CurriculumView> {
+    await this.courses.assertCanManage(actor, courseId);
+
+    await this.dataSource.transaction(async (manager) => {
+      await lockCourse(manager, courseId);
+      await getSection(manager, courseId, sectionId);
+
+      const lesson = await manager
+        .getRepository(Lesson)
+        .findOne({ where: { id: lessonId, sectionId } });
+      if (!lesson) {
+        throw lessonNotFound();
+      }
+
+      const asset = await manager
+        .getRepository(MediaAsset)
+        .findOne({ where: { id: mediaAssetId } });
+      if (!asset) {
+        throw mediaNotFound();
+      }
+      if (actor.id !== asset.ownerId && !actor.isSuperuser) {
+        throw mediaForbidden();
+      }
+      if (asset.kind === 'video') {
+        throw invalidAttachmentKind();
+      }
+
+      const repository = manager.getRepository(LessonAttachment);
+      const existing = await repository.findOne({
+        where: { lessonId, mediaAssetId },
+      });
+      if (!existing) {
+        await repository.save(repository.create({ lessonId, mediaAssetId }));
+      }
+    });
+
+    return this.reads.curriculum(courseId, MANAGER_ACCESS);
+  }
+
+  /**
+   * Detaches one image/file from a lesson. The asset stays in the library.
+   *
+   * @param actor - Course owner or superuser.
+   * @param courseId - Course id.
+   * @param sectionId - Section id.
+   * @param lessonId - Lesson id.
+   * @param attachmentId - Attachment row id.
+   * @returns The refreshed curriculum.
+   */
+  async detachMedia(
+    actor: AuthenticatedUser,
+    courseId: string,
+    sectionId: string,
+    lessonId: string,
+    attachmentId: string,
+  ): Promise<CurriculumView> {
+    await this.courses.assertCanManage(actor, courseId);
+
+    await this.dataSource.transaction(async (manager) => {
+      await lockCourse(manager, courseId);
+      await getSection(manager, courseId, sectionId);
+
+      const lesson = await manager
+        .getRepository(Lesson)
+        .findOne({ where: { id: lessonId, sectionId } });
+      if (!lesson) {
+        throw lessonNotFound();
+      }
+
+      const result = await manager
+        .getRepository(LessonAttachment)
+        .delete({ id: attachmentId, lessonId });
+      if (!result.affected) {
+        throw attachmentNotFound();
+      }
+    });
+
+    return this.reads.curriculum(courseId, MANAGER_ACCESS);
   }
 
   /**
@@ -502,6 +619,71 @@ function lessonNotFound(): NotFoundException {
   return new NotFoundException({
     code: CURRICULUM_ERRORS.lessonNotFound,
     message: 'Lesson not found.',
+  });
+}
+
+/**
+ * Ensures a media asset may be used as a lesson's managed video.
+ *
+ * @param manager - Transaction manager.
+ * @param actor - Caller owning the course.
+ * @param id - Media asset id.
+ * @throws NotFoundException when the asset does not exist.
+ * @throws ForbiddenException when the caller does not own the asset.
+ * @throws BadRequestException when the asset is not a video.
+ */
+async function assertVideoAsset(
+  manager: EntityManager,
+  actor: AuthenticatedUser,
+  id: string,
+): Promise<void> {
+  const asset = await manager.getRepository(MediaAsset).findOne({
+    where: { id },
+  });
+  if (!asset) {
+    throw mediaNotFound();
+  }
+  if (actor.id !== asset.ownerId && !actor.isSuperuser) {
+    throw mediaForbidden();
+  }
+  if (asset.kind !== 'video') {
+    throw new BadRequestException({
+      code: 'invalid_media_kind',
+      message: 'Only video assets can be set as a lesson video.',
+    });
+  }
+}
+
+/** Builds the canonical media-not-found exception. */
+function mediaNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: MEDIA_ERRORS.mediaNotFound,
+    message: 'Media asset not found.',
+  });
+}
+
+/** Builds the media-ownership exception. */
+function mediaForbidden(): ForbiddenException {
+  return new ForbiddenException({
+    code: MEDIA_ERRORS.mediaForbidden,
+    message: 'Only the asset owner can use this media.',
+  });
+}
+
+/** Builds the attachment-kind exception. */
+function invalidAttachmentKind(): BadRequestException {
+  return new BadRequestException({
+    code: 'invalid_attachment_kind',
+    message:
+      'Only images and files can be attached; choose a video as the lesson video.',
+  });
+}
+
+/** Builds the attachment-not-found exception. */
+function attachmentNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'lesson_attachment_not_found',
+    message: 'Attachment not found.',
   });
 }
 

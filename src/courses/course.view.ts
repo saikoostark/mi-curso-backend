@@ -118,6 +118,14 @@ export class CourseView {
   })
   description: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'http://127.0.0.1:8888/buckets/app/raw/cover.jpg',
+    description: 'Uploaded cover image URL; null uses the generated card.',
+  })
+  coverImageUrl: string | null;
+
   @ApiProperty({ example: 4900, description: 'Price in USD cents.' })
   priceCents: number;
 
@@ -168,6 +176,7 @@ export interface CourseViewRow {
   title: string;
   slug: string;
   description: string | null;
+  coverImageUrl: string | null;
   priceCents: number;
   visibility: CourseVisibility;
   status: CourseStatus;
@@ -207,6 +216,7 @@ export function toCourseViewFromRow(
     title: row.title,
     slug: row.slug,
     description: row.description,
+    coverImageUrl: row.coverImageUrl,
     priceCents: row.priceCents,
     visibility: row.visibility,
     status: row.status,

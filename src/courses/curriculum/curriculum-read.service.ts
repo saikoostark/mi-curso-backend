@@ -1,17 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { MediaAsset } from '../../media/media.entity.js';
 import { CourseSection } from './course-section.entity.js';
 import type { CurriculumView, LessonAccessContext } from './curriculum.view.js';
 import { toCurriculumView } from './curriculum.view.js';
+import { LessonAttachment } from './lesson-attachment.entity.js';
 import { Lesson } from './lesson.entity.js';
 
 /**
  * Read side for course curricula.
  *
- * Sections and lessons are loaded in two queries per course (never one per
- * section) using the `(scope, position, id)` indexes, so ordering stays stable
- * even while positions collide during concurrent writes.
+ * Sections, lessons, their attachments and the referenced media assets are
+ * loaded in a fixed number of queries per course (never one per lesson) using
+ * the `(scope, position, id)` indexes, so ordering stays stable even while
+ * positions collide during concurrent writes.
  */
 @Injectable()
 export class CurriculumReadService {
@@ -20,6 +23,10 @@ export class CurriculumReadService {
     private readonly sections: Repository<CourseSection>,
     @InjectRepository(Lesson)
     private readonly lessons: Repository<Lesson>,
+    @InjectRepository(LessonAttachment)
+    private readonly attachments: Repository<LessonAttachment>,
+    @InjectRepository(MediaAsset)
+    private readonly assets: Repository<MediaAsset>,
   ) {}
 
   /**
@@ -47,6 +54,31 @@ export class CurriculumReadService {
             order: { position: 'ASC', id: 'ASC' },
           });
 
+    const lessonIds = lessons.map((lesson) => lesson.id);
+    const attachments =
+      lessonIds.length === 0
+        ? []
+        : await this.attachments.find({
+            where: { lessonId: In(lessonIds) },
+            order: { createdAt: 'ASC', id: 'ASC' },
+          });
+
+    const assetIds = new Set<string>();
+    for (const attachment of attachments) {
+      assetIds.add(attachment.mediaAssetId);
+    }
+    for (const lesson of lessons) {
+      if (lesson.videoAssetId) {
+        assetIds.add(lesson.videoAssetId);
+      }
+    }
+
+    const assetRows =
+      assetIds.size === 0
+        ? []
+        : await this.assets.findBy({ id: In([...assetIds]) });
+    const assets = new Map(assetRows.map((asset) => [asset.id, asset]));
+
     const lessonsBySection = new Map<string, Lesson[]>();
     for (const lesson of lessons) {
       const group = lessonsBySection.get(lesson.sectionId) ?? [];
@@ -54,6 +86,20 @@ export class CurriculumReadService {
       lessonsBySection.set(lesson.sectionId, group);
     }
 
-    return toCurriculumView(courseId, sections, lessonsBySection, access);
+    const attachmentsByLesson = new Map<string, LessonAttachment[]>();
+    for (const attachment of attachments) {
+      const group = attachmentsByLesson.get(attachment.lessonId) ?? [];
+      group.push(attachment);
+      attachmentsByLesson.set(attachment.lessonId, group);
+    }
+
+    return toCurriculumView(
+      courseId,
+      sections,
+      lessonsBySection,
+      access,
+      attachmentsByLesson,
+      assets,
+    );
   }
 }

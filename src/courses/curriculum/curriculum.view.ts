@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { MediaAsset } from '../../media/media.entity.js';
 import type { CourseSection } from './course-section.entity.js';
+import type { LessonAttachment } from './lesson-attachment.entity.js';
 import type { Lesson } from './lesson.entity.js';
 
 /** Where a lesson's video lives. `managed` arrives with the private HLS pipeline. */
@@ -46,6 +48,35 @@ export const MANAGER_ACCESS: LessonAccessContext = {
   canViewContent: true,
   isPaid: false,
 };
+
+/** Public representation of one image/file attached to a lesson. */
+export class LessonAttachmentView {
+  @ApiProperty({
+    format: 'uuid',
+    example: '5f1a1e2a-2a5b-4f0e-9f1a-2a5b4f0e9f1a',
+  })
+  id: string;
+
+  @ApiProperty({ enum: ['video', 'image', 'file'], example: 'image' })
+  kind: MediaAsset['kind'];
+
+  @ApiProperty({ example: 'starter-files.zip' })
+  name: string;
+
+  @ApiProperty({ example: 'application/zip' })
+  mimeType: string;
+
+  @ApiProperty({ example: 204800 })
+  sizeBytes: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'http://127.0.0.1:8888/buckets/app/raw/abc.zip',
+    description: 'Download URL; withheld while the lesson is locked.',
+  })
+  url: string | null;
+}
 
 /** Public representation of one lesson. */
 export class LessonView {
@@ -98,10 +129,18 @@ export class LessonView {
     type: String,
     nullable: true,
     description:
-      'External video URL. Present only when videoSource is external and videoAccess is unlocked.',
+      'Playable URL. Present only when videoSource is external and videoAccess is unlocked.',
     example: 'https://videos.example.com/lessons/setup.mp4',
   })
   videoUrl: string | null;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Managed video asset id; null when the lesson uses an external URL or no video.',
+  })
+  videoAssetId: string | null;
 
   @ApiProperty({
     type: Number,
@@ -116,6 +155,13 @@ export class LessonView {
     description: 'Preview lessons expose their video URL to anonymous readers.',
   })
   isPreview: boolean;
+
+  @ApiProperty({
+    type: [LessonAttachmentView],
+    description:
+      'Images and files attached to the lesson, oldest first. URLs are withheld while the lesson is locked.',
+  })
+  attachments: LessonAttachmentView[];
 
   @ApiProperty({ example: 1, description: '1-based position in the section.' })
   position: number;
@@ -199,13 +245,25 @@ export class CurriculumView {
 function lessonVideoState(
   lesson: Lesson,
   access: LessonAccessContext,
+  assets: Map<string, MediaAsset>,
 ): { source: VideoSource | null; state: VideoAccessState; showUrl: boolean } {
+  if (lesson.videoAssetId) {
+    // Managed HLS asset: the backend owns the bytes, so entitlement rules can
+    // be applied to paid courses without the `insecure` compromise.
+    const asset = assets.get(lesson.videoAssetId);
+    if (!asset?.playbackUrl) {
+      return { source: 'managed', state: 'unavailable', showUrl: false };
+    }
+    if (lesson.isPreview || access.isManager || access.canViewContent) {
+      return { source: 'managed', state: 'unlocked', showUrl: true };
+    }
+    return { source: 'managed', state: 'locked', showUrl: false };
+  }
+
   if (!lesson.videoUrl) {
     return { source: null, state: 'unavailable', showUrl: false };
   }
 
-  // Managed (private HLS) lessons arrive in the playback phase; every URL
-  // stored today is an external link.
   const source: VideoSource = 'external';
 
   if (lesson.isPreview || access.isManager) {
@@ -230,19 +288,44 @@ function lessonVideoState(
 export function toLessonView(
   lesson: Lesson,
   access: LessonAccessContext,
+  attachments: LessonAttachment[] = [],
+  assets: Map<string, MediaAsset> = new Map(),
 ): LessonView {
-  const video = lessonVideoState(lesson, access);
+  const video = lessonVideoState(lesson, access, assets);
+  const canSeeFiles =
+    access.isManager || access.canViewContent || lesson.isPreview;
+  const videoUrl = lesson.videoAssetId
+    ? (assets.get(lesson.videoAssetId)?.playbackUrl ?? null)
+    : lesson.videoUrl;
+
   return {
     id: lesson.id,
     sectionId: lesson.sectionId,
     title: lesson.title,
     description: lesson.description,
-    hasVideo: lesson.videoUrl !== null,
+    hasVideo: lesson.videoAssetId !== null || lesson.videoUrl !== null,
     videoSource: video.source,
     videoAccess: video.state,
-    videoUrl: video.showUrl ? lesson.videoUrl : null,
+    videoUrl: video.showUrl ? videoUrl : null,
+    videoAssetId: lesson.videoAssetId,
     durationSeconds: lesson.durationSeconds,
     isPreview: lesson.isPreview,
+    attachments: attachments.flatMap((attachment) => {
+      const asset = assets.get(attachment.mediaAssetId);
+      if (!asset) {
+        return [];
+      }
+      return [
+        {
+          id: attachment.id,
+          kind: asset.kind,
+          name: asset.originalName,
+          mimeType: asset.mimeType,
+          sizeBytes: asset.sizeBytes,
+          url: canSeeFiles ? asset.publicUrl : null,
+        },
+      ];
+    }),
     position: lesson.position,
     createdAt: lesson.createdAt.toISOString(),
     updatedAt: lesson.updatedAt.toISOString(),
@@ -261,13 +344,22 @@ export function toSectionView(
   section: CourseSection,
   lessons: Lesson[],
   access: LessonAccessContext,
+  attachmentsByLesson: Map<string, LessonAttachment[]> = new Map(),
+  assets: Map<string, MediaAsset> = new Map(),
 ): SectionView {
   return {
     id: section.id,
     courseId: section.courseId,
     title: section.title,
     position: section.position,
-    lessons: lessons.map((lesson) => toLessonView(lesson, access)),
+    lessons: lessons.map((lesson) =>
+      toLessonView(
+        lesson,
+        access,
+        attachmentsByLesson.get(lesson.id) ?? [],
+        assets,
+      ),
+    ),
     createdAt: section.createdAt.toISOString(),
     updatedAt: section.updatedAt.toISOString(),
   };
@@ -287,9 +379,17 @@ export function toCurriculumView(
   sections: CourseSection[],
   lessonsBySection: Map<string, Lesson[]>,
   access: LessonAccessContext,
+  attachmentsByLesson: Map<string, LessonAttachment[]> = new Map(),
+  assets: Map<string, MediaAsset> = new Map(),
 ): CurriculumView {
   const views = sections.map((section) =>
-    toSectionView(section, lessonsBySection.get(section.id) ?? [], access),
+    toSectionView(
+      section,
+      lessonsBySection.get(section.id) ?? [],
+      access,
+      attachmentsByLesson,
+      assets,
+    ),
   );
 
   let totalLessons = 0;

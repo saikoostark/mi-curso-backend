@@ -10,6 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
+import { MediaAsset } from '../../media/media.entity.js';
 import { CourseSection } from './course-section.entity.js';
 
 /**
@@ -49,6 +50,21 @@ export class Lesson {
 
   @Column({ type: 'varchar', length: 2048, nullable: true })
   videoUrl: string | null;
+
+  /**
+   * Managed video asset (transcoded HLS) played by this lesson. When set it
+   * takes precedence over `videoUrl`, and entitlement rules apply instead of
+   * the external-link `insecure` state.
+   */
+  @ManyToOne(() => MediaAsset, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({
+    name: 'videoAssetId',
+    foreignKeyConstraintName: 'FK_lessons_video_asset',
+  })
+  videoAsset: Relation<MediaAsset> | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  videoAssetId: string | null;
 
   @Column({ type: 'int', nullable: true })
   durationSeconds: number | null;

@@ -131,6 +131,16 @@ export class CreateLessonDto {
   videoUrl?: string | null;
 
   @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Managed video asset (transcoded HLS) played by this lesson. Takes precedence over videoUrl.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  videoAssetId?: string | null;
+
+  @ApiPropertyOptional({
     type: Number,
     nullable: true,
     minimum: 0,
@@ -197,6 +207,16 @@ export class UpdateLessonDto {
   videoUrl?: string | null;
 
   @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Managed video asset (transcoded HLS) played by this lesson; `null` clears it.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  videoAssetId?: string | null;
+
+  @ApiPropertyOptional({
     type: Number,
     nullable: true,
     minimum: 0,
@@ -217,6 +237,17 @@ export class UpdateLessonDto {
   @IsOptional()
   @IsBoolean()
   isPreview?: boolean;
+}
+
+/** Asset to attach to (or detach from) a lesson. */
+export class AttachMediaDto {
+  @ApiProperty({
+    format: 'uuid',
+    example: '1f1a1e2a-2a5b-4f0e-9f1a-2a5b4f0e9f1a',
+    description: 'Uploaded image or file asset owned by the caller.',
+  })
+  @IsUUID('4')
+  mediaAssetId: string;
 }
 
 /** Ordered lesson ids replacing the current arrangement in one section. */

@@ -30,6 +30,7 @@ export interface CreateCourseInput {
   title: string;
   slug: string;
   description?: string | null;
+  coverImageUrl?: string | null;
   priceCents?: number;
   visibility?: CourseVisibility;
   catalogIds?: string[];
@@ -40,6 +41,7 @@ export interface UpdateCourseInput {
   title?: string;
   slug?: string;
   description?: string | null;
+  coverImageUrl?: string | null;
   priceCents?: number;
   visibility?: CourseVisibility;
   status?: CourseStatus;
@@ -253,6 +255,7 @@ export class CoursesService {
             title: input.title,
             slug: input.slug,
             description: input.description ?? null,
+            coverImageUrl: input.coverImageUrl ?? null,
             priceCents: input.priceCents ?? 0,
             visibility: input.visibility ?? 'public',
             status: 'draft',
@@ -314,6 +317,9 @@ export class CoursesService {
         }
         if (input.description !== undefined) {
           course.description = input.description;
+        }
+        if (input.coverImageUrl !== undefined) {
+          course.coverImageUrl = input.coverImageUrl;
         }
         if (input.priceCents !== undefined) {
           course.priceCents = input.priceCents;

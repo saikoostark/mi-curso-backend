@@ -37,6 +37,7 @@ function courseView(partial: Partial<CourseView> = {}): CourseView {
     title: 'Course',
     slug: 'course',
     description: null,
+    coverImageUrl: null,
     priceCents: 0,
     visibility: 'public',
     status: 'published',

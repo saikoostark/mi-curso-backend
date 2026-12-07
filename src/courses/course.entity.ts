@@ -82,6 +82,10 @@ export class Course {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
+  /** Public URL of the uploaded cover image; null keeps the generated card. */
+  @Column({ type: 'varchar', length: 2048, nullable: true })
+  coverImageUrl: string | null;
+
   /** Price in USD cents; the wallet uses the same integer representation. */
   @Column({ type: 'int', default: 0 })
   priceCents: number;

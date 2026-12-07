@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Matches,
   Max,
@@ -89,6 +90,23 @@ export class CreateCourseDto {
   description?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 2048,
+    example: 'http://127.0.0.1:8888/buckets/app/raw/cover.jpg',
+    description: 'Public URL of the uploaded cover image.',
+  })
+  @Transform(trimNullable)
+  @IsOptional()
+  @IsString()
+  @IsUrl(
+    { require_protocol: true, protocols: ['http', 'https'] },
+    { message: 'coverImageUrl must be a valid http(s) URL' },
+  )
+  @MaxLength(2048)
+  coverImageUrl?: string | null;
+
+  @ApiPropertyOptional({
     minimum: 0,
     maximum: MAX_COURSE_PRICE_CENTS,
     default: 0,
@@ -162,6 +180,22 @@ export class UpdateCourseDto {
   @IsString()
   @MaxLength(10000)
   description?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 2048,
+    description: 'Public URL of the uploaded cover image; `null` removes it.',
+  })
+  @Transform(trimNullable)
+  @IsOptional()
+  @IsString()
+  @IsUrl(
+    { require_protocol: true, protocols: ['http', 'https'] },
+    { message: 'coverImageUrl must be a valid http(s) URL' },
+  )
+  @MaxLength(2048)
+  coverImageUrl?: string | null;
 
   @ApiPropertyOptional({
     minimum: 0,

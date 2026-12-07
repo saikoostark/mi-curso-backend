@@ -232,6 +232,7 @@ export class CoursesReadService {
       .addSelect('course.title', 'title')
       .addSelect('course.slug', 'slug')
       .addSelect('course.description', 'description')
+      .addSelect('course.coverImageUrl', 'coverImageUrl')
       .addSelect('course.priceCents', 'priceCents')
       .addSelect('course.visibility', 'visibility')
       .addSelect('course.status', 'status')

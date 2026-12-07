@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EnrollmentsModule } from '../enrollments/enrollments.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { MediaAsset } from '../media/media.entity.js';
 import { Course } from './course.entity.js';
 import { CourseCatalog } from './catalogs/course-catalog.entity.js';
 import { CoursesController } from './courses.controller.js';
@@ -11,6 +12,7 @@ import { CourseSection } from './curriculum/course-section.entity.js';
 import { CurriculumController } from './curriculum/curriculum.controller.js';
 import { CurriculumReadService } from './curriculum/curriculum-read.service.js';
 import { CurriculumService } from './curriculum/curriculum.service.js';
+import { LessonAttachment } from './curriculum/lesson-attachment.entity.js';
 import { Lesson } from './curriculum/lesson.entity.js';
 
 /**
@@ -26,7 +28,14 @@ import { Lesson } from './curriculum/lesson.entity.js';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Course, CourseCatalog, CourseSection, Lesson]),
+    TypeOrmModule.forFeature([
+      Course,
+      CourseCatalog,
+      CourseSection,
+      Lesson,
+      LessonAttachment,
+      MediaAsset,
+    ]),
     IdentityModule,
     EnrollmentsModule,
   ],
