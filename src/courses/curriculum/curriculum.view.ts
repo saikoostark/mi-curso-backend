@@ -143,6 +143,15 @@ export class LessonView {
   videoAssetId: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'http://127.0.0.1:8888/buckets/app/hls/abc/poster.jpg',
+    description:
+      'Lesson thumbnail: the uploaded image when set, else the poster cut from the managed video. Null when the lesson has neither.',
+  })
+  thumbnailUrl: string | null;
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     example: 420,
@@ -231,6 +240,19 @@ export class CurriculumView {
 }
 
 /**
+ * Poster the transcoder cuts from a managed video, next to its master playlist.
+ *
+ * @param playbackUrl - Public HLS master playlist URL, or null.
+ * @returns The poster URL, or null when the playlist is missing/not a master.
+ */
+export function posterUrlFor(playbackUrl: string | null): string | null {
+  if (!playbackUrl || !playbackUrl.endsWith('/master.m3u8')) {
+    return null;
+  }
+  return `${playbackUrl.slice(0, -'/master.m3u8'.length)}/poster.jpg`;
+}
+
+/**
  * Resolves the explicit access state for one lesson.
  *
  * A video URL is only ever disclosed when the state is `unlocked`. Free-course
@@ -308,6 +330,9 @@ export function toLessonView(
     videoAccess: video.state,
     videoUrl: video.showUrl ? videoUrl : null,
     videoAssetId: lesson.videoAssetId,
+    thumbnailUrl:
+      lesson.thumbnailUrl ??
+      posterUrlFor(assets.get(lesson.videoAssetId ?? '')?.playbackUrl ?? null),
     durationSeconds: lesson.durationSeconds,
     isPreview: lesson.isPreview,
     attachments: attachments.flatMap((attachment) => {

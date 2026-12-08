@@ -141,6 +141,24 @@ export class CreateLessonDto {
   videoAssetId?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: MAX_LESSON_URL_LENGTH,
+    example: 'http://127.0.0.1:8888/buckets/app/cover/lesson.jpg',
+    description:
+      'Custom thumbnail image URL. Omit to use the poster cut from the video.',
+  })
+  @Transform(trimNullable)
+  @IsOptional()
+  @IsString()
+  @IsUrl(
+    { require_protocol: true, protocols: ['http', 'https'] },
+    { message: 'thumbnailUrl must be a valid http(s) URL' },
+  )
+  @MaxLength(MAX_LESSON_URL_LENGTH)
+  thumbnailUrl?: string | null;
+
+  @ApiPropertyOptional({
     type: Number,
     nullable: true,
     minimum: 0,
@@ -215,6 +233,23 @@ export class UpdateLessonDto {
   @IsOptional()
   @IsUUID('4')
   videoAssetId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: MAX_LESSON_URL_LENGTH,
+    description:
+      'Custom thumbnail image URL; `null` clears it and falls back to the video poster.',
+  })
+  @Transform(trimNullable)
+  @IsOptional()
+  @IsString()
+  @IsUrl(
+    { require_protocol: true, protocols: ['http', 'https'] },
+    { message: 'thumbnailUrl must be a valid http(s) URL' },
+  )
+  @MaxLength(MAX_LESSON_URL_LENGTH)
+  thumbnailUrl?: string | null;
 
   @ApiPropertyOptional({
     type: Number,

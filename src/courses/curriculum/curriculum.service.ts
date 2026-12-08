@@ -44,6 +44,7 @@ export interface CreateLessonInput {
   description?: string | null;
   videoUrl?: string | null;
   videoAssetId?: string | null;
+  thumbnailUrl?: string | null;
   durationSeconds?: number | null;
   isPreview?: boolean;
 }
@@ -54,6 +55,7 @@ export interface UpdateLessonInput {
   description?: string | null;
   videoUrl?: string | null;
   videoAssetId?: string | null;
+  thumbnailUrl?: string | null;
   durationSeconds?: number | null;
   isPreview?: boolean;
 }
@@ -242,6 +244,7 @@ export class CurriculumService {
           description: input.description ?? null,
           videoUrl: input.videoUrl ?? null,
           videoAssetId: input.videoAssetId ?? null,
+          thumbnailUrl: input.thumbnailUrl ?? null,
           durationSeconds: input.durationSeconds ?? null,
           isPreview: input.isPreview ?? false,
           position,
@@ -297,6 +300,9 @@ export class CurriculumService {
           await assertVideoAsset(manager, actor, input.videoAssetId);
         }
         lesson.videoAssetId = input.videoAssetId;
+      }
+      if (input.thumbnailUrl !== undefined) {
+        lesson.thumbnailUrl = input.thumbnailUrl;
       }
       if (input.durationSeconds !== undefined) {
         lesson.durationSeconds = input.durationSeconds;

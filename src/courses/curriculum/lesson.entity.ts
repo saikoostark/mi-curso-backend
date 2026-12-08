@@ -66,6 +66,13 @@ export class Lesson {
   @Column({ type: 'uuid', nullable: true })
   videoAssetId: string | null;
 
+  /**
+   * Optional custom thumbnail (public URL of an uploaded image). When null the
+   * lesson falls back to the poster cut from its video by the transcoder.
+   */
+  @Column({ type: 'varchar', length: 2048, nullable: true })
+  thumbnailUrl: string | null;
+
   @Column({ type: 'int', nullable: true })
   durationSeconds: number | null;
 

@@ -118,6 +118,7 @@ export class TranscodeService {
         (progress) => this.assets.update({ id: asset.id }, { progress }),
       );
       await normalizePlaylists(outDir);
+      this.writePoster(inputPath, outDir, durationSeconds);
       await this.uploadHls(asset.id, outDir);
 
       await this.assets.update(
@@ -276,6 +277,52 @@ export class TranscodeService {
     return result.stdout.trim().length > 0;
   }
 
+  /**
+   * Cuts one frame out of the source as `poster.jpg`, used as the lesson
+   * thumbnail when the author uploads no image of their own.
+   *
+   * Best effort: a failed extraction leaves the video playable and only costs
+   * the automatic thumbnail, so it never fails the transcode.
+   *
+   * @param inputPath - Downloaded raw file.
+   * @param outDir - HLS output directory; the poster is uploaded with it.
+   * @param durationSeconds - Probed duration, used to skip past the intro.
+   */
+  private writePoster(
+    inputPath: string,
+    outDir: string,
+    durationSeconds: number,
+  ): void {
+    const at = Math.min(30, Math.max(0.5, durationSeconds * 0.1));
+    try {
+      const result = spawnSync(
+        this.ffmpegPath,
+        [
+          '-y',
+          '-ss',
+          at.toFixed(2),
+          '-i',
+          inputPath,
+          '-frames:v',
+          '1',
+          '-vf',
+          'scale=1280:-2',
+          '-q:v',
+          '4',
+          join(outDir, 'poster.jpg'),
+        ],
+        { encoding: 'utf8' },
+      );
+      if (result.status !== 0) {
+        this.logger.warn(
+          `poster extraction failed: ${(result.stderr ?? '').trim().slice(0, 500)}`,
+        );
+      }
+    } catch (error) {
+      this.logger.warn(`poster extraction failed: ${messageOf(error)}`);
+    }
+  }
+
   /** Uploads every playlist and segment, master playlist last. */
   private async uploadHls(assetId: string, outDir: string): Promise<void> {
     const files = await listFiles(outDir);
@@ -288,7 +335,9 @@ export class TranscodeService {
     for (const file of ordered) {
       const contentType = file.endsWith('.m3u8')
         ? 'application/vnd.apple.mpegurl'
-        : 'video/mp2t';
+        : file.endsWith('.jpg')
+          ? 'image/jpeg'
+          : 'video/mp2t';
       const key = `hls/${assetId}/${file.split(sep).join('/')}`;
       await this.storage.put(key, createReadStream(join(outDir, file)), {
         contentType,
