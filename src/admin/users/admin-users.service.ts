@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -337,6 +338,91 @@ export class AdminUsersService {
     const target = await this.users.getById(id);
     this.superuserProtection.assertCanModify(actor, target);
     await this.attributes.revokeFromUser(id, key);
+  }
+
+  /**
+   * Grants or revokes the superuser flag.
+   *
+   * Only a superuser may change the flag, and never on their own account: a
+   * mistaken self-revoke would lock the last owner out of the panel.
+   *
+   * @param actor - Authenticated caller.
+   * @param id - Target user id.
+   * @param isSuperuser - New flag value.
+   * @returns The updated combined view.
+   * @throws ForbiddenException when the actor is not a superuser.
+   * @throws BadRequestException when the actor targets their own account.
+   * @throws NotFoundException when no such user exists.
+   */
+  async setSuperuser(
+    actor: AuthenticatedUser,
+    id: string,
+    isSuperuser: boolean,
+  ): Promise<UserView> {
+    if (!actor.isSuperuser) {
+      throw new ForbiddenException({
+        code: ADMIN_USER_ERRORS.superuserProtected,
+        message: 'Only a superuser can change the superuser flag.',
+      });
+    }
+
+    if (actor.id === id) {
+      throw new BadRequestException({
+        code: ADMIN_USER_ERRORS.cannotChangeOwnSuperuser,
+        message: 'You cannot change your own superuser flag.',
+      });
+    }
+
+    const user = await this.users.getById(id);
+    if (user.isSuperuser !== isSuperuser) {
+      user.isSuperuser = isSuperuser;
+      await this.users.save(user);
+    }
+
+    return this.detail(id);
+  }
+
+  /**
+   * Grants or revokes the staff flag.
+   *
+   * Staff is the licence for the administration surface; the attributes the
+   * account holds decide what it may do there. Only a superuser may change the
+   * flag, and never on their own account.
+   *
+   * @param actor - Authenticated caller.
+   * @param id - Target user id.
+   * @param isStaff - New flag value.
+   * @returns The updated combined view.
+   * @throws ForbiddenException when the actor is not a superuser.
+   * @throws BadRequestException when the actor targets their own account.
+   * @throws NotFoundException when no such user exists.
+   */
+  async setStaff(
+    actor: AuthenticatedUser,
+    id: string,
+    isStaff: boolean,
+  ): Promise<UserView> {
+    if (!actor.isSuperuser) {
+      throw new ForbiddenException({
+        code: ADMIN_USER_ERRORS.superuserProtected,
+        message: 'Only a superuser can change the staff flag.',
+      });
+    }
+
+    if (actor.id === id) {
+      throw new BadRequestException({
+        code: ADMIN_USER_ERRORS.cannotChangeOwnStaff,
+        message: 'You cannot change your own staff flag.',
+      });
+    }
+
+    const user = await this.users.getById(id);
+    if (user.isStaff !== isStaff) {
+      user.isStaff = isStaff;
+      await this.users.save(user);
+    }
+
+    return this.detail(id);
   }
 
   /**

@@ -6,6 +6,7 @@
 export const ATTRIBUTE_ERRORS = {
   insufficientAttributes: 'insufficient_attributes',
   unknownAttribute: 'unknown_attribute',
+  staffRequired: 'staff_required',
 } as const;
 
 /** Union of the authorization-domain error codes. */

@@ -31,6 +31,7 @@ describe('GroupsService', () => {
   let membershipFind: ReturnType<typeof vi.fn>;
   let membershipExecute: ReturnType<typeof vi.fn>;
   let membershipDelete: ReturnType<typeof vi.fn>;
+  let membershipRawMany: ReturnType<typeof vi.fn>;
   let groupAttributeKeys: ReturnType<typeof vi.fn>;
   let assertKnown: ReturnType<typeof vi.fn>;
   let assertCanGrant: ReturnType<typeof vi.fn>;
@@ -53,6 +54,7 @@ describe('GroupsService', () => {
     membershipFind = vi.fn();
     membershipExecute = vi.fn();
     membershipDelete = vi.fn();
+    membershipRawMany = vi.fn().mockResolvedValue([]);
     groupAttributeKeys = vi.fn().mockResolvedValue([]);
     assertKnown = vi.fn().mockResolvedValue(undefined);
     assertCanGrant = vi.fn().mockResolvedValue(undefined);
@@ -76,14 +78,27 @@ describe('GroupsService', () => {
         }),
       }),
     };
+    // Reads (`detail`, member counts) and inserts share the repository, so the
+    // builder is routed by alias.
+    const membershipRead = {
+      innerJoin: () => membershipRead,
+      select: () => membershipRead,
+      addSelect: () => membershipRead,
+      where: () => membershipRead,
+      groupBy: () => membershipRead,
+      orderBy: () => membershipRead,
+      getRawMany: membershipRawMany,
+    };
+    const membershipInsert = {
+      insert: () => ({
+        values: () => ({ orIgnore: () => ({ execute: membershipExecute }) }),
+      }),
+    };
     const memberships = {
       find: membershipFind,
       delete: membershipDelete,
-      createQueryBuilder: () => ({
-        insert: () => ({
-          values: () => ({ orIgnore: () => ({ execute: membershipExecute }) }),
-        }),
-      }),
+      createQueryBuilder: (alias?: string) =>
+        alias === 'member' ? membershipRead : membershipInsert,
     };
     const attributes = {
       attributeKeysOfGroups: vi.fn().mockResolvedValue(new Map()),
@@ -122,6 +137,7 @@ describe('GroupsService', () => {
         name: 'Moderators',
         description: 'The team.',
         attributes: [],
+        memberCount: 0,
       });
     });
   });
@@ -215,17 +231,26 @@ describe('GroupsService', () => {
   });
 
   describe('detail', () => {
-    it('returns attributes and member ids', async () => {
+    it('returns attributes and members', async () => {
       groupFindOne.mockResolvedValue(makeGroup({ description: 'The team.' }));
       groupAttributeKeys.mockResolvedValue(['users:read']);
-      membershipFind.mockResolvedValue([{ userId: 'user-2' }]);
+      membershipRawMany.mockResolvedValue([
+        { id: 'user-2', username: 'learner2', email: 'learner2@micurso.test' },
+      ]);
 
       await expect(service.detail('group-1')).resolves.toEqual({
         id: 'group-1',
         name: 'Moderators',
         description: 'The team.',
         attributes: ['users:read'],
-        members: ['user-2'],
+        memberCount: 1,
+        members: [
+          {
+            id: 'user-2',
+            username: 'learner2',
+            email: 'learner2@micurso.test',
+          },
+        ],
       });
     });
   });

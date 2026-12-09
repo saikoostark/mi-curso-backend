@@ -39,6 +39,8 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { GetUserQueryDto } from './dto/get-user-query.dto.js';
 import { ListUsersQueryDto } from './dto/list-users-query.dto.js';
 import { RestoreUserDto } from './dto/restore-user.dto.js';
+import { SetStaffDto } from './dto/set-staff.dto.js';
+import { SetSuperuserDto } from './dto/set-superuser.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import {
   CanAssignUserAttributes,
@@ -76,7 +78,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'List users',
     description:
-      'Offset-paged with optional account-state/search/verification/superuser filters and whitelisted sorting; the id tie-breaker keeps paging stable.',
+      'Offset-paged with optional account-state, text, verification, superuser, join-date, group and attribute filters and whitelisted sorting; the id tie-breaker keeps paging stable. Admin reads also carry the effective attributes, direct grants and group memberships of every row.',
   })
   @ApiOkResponse({ type: UserListResponseDto })
   @UseGuards(CanReadUsers)
@@ -90,6 +92,10 @@ export class UsersController {
       search: query.search,
       emailVerified: query.emailVerified,
       isSuperuser: query.isSuperuser,
+      joinedFrom: query.joinedFrom,
+      joinedTo: query.joinedTo,
+      groupIds: query.groupIds,
+      attributeKeys: query.attributeKeys,
       sort: query.sort,
       order: query.order,
     });
@@ -215,6 +221,45 @@ export class UsersController {
 
     await this.users.remove(actor, id);
     return { message: 'User deleted.' };
+  }
+
+  /**
+   * `PUT /users/:id/superuser` — grants or revokes the superuser flag.
+   *
+   * Separate from `PATCH /users/:id` so the flag never travels with ordinary
+   * edits. The service checks that the caller is a superuser and is not
+   * targeting their own account.
+   */
+  @Put(':id/superuser')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Grant or revoke the superuser flag' })
+  @ApiOkResponse({ type: UserResponseDto })
+  @UseGuards(CanUpdateUsers)
+  setSuperuser(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: SetSuperuserDto,
+  ): Promise<UserView> {
+    return this.users.setSuperuser(actor, id, dto.isSuperuser);
+  }
+
+  /**
+   * `PUT /users/:id/staff` — grants or revokes the staff flag.
+   *
+   * Staff allows the administration surface; the attributes decide what the
+   * staff member may do there. Only a superuser can change the flag.
+   */
+  @Put(':id/staff')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Grant or revoke the staff flag' })
+  @ApiOkResponse({ type: UserResponseDto })
+  @UseGuards(CanUpdateUsers)
+  setStaff(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: SetStaffDto,
+  ): Promise<UserView> {
+    return this.users.setStaff(actor, id, dto.isStaff);
   }
 
   /**

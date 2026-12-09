@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -30,6 +31,7 @@ import {
   GroupListResponseDto,
   GroupResponseDto,
 } from './dto/group-response.dto.js';
+import { ListGroupsQueryDto } from './dto/list-groups-query.dto.js';
 import { UpdateGroupDto } from './dto/update-group.dto.js';
 import {
   CanCreateGroups,
@@ -60,14 +62,20 @@ export class GroupsController {
   constructor(private readonly groups: GroupsService) {}
 
   /**
-   * `GET /groups` — all groups with their attribute keys.
+   * `GET /groups?search=&attributeKeys=` — groups with attribute keys and
+   * member counts.
    */
   @Get()
   @ApiOperation({ summary: 'List groups' })
   @ApiOkResponse({ type: GroupListResponseDto })
   @UseGuards(CanReadGroups)
-  async list(): Promise<{ groups: GroupView[] }> {
-    return { groups: await this.groups.list() };
+  async list(@Query() query: ListGroupsQueryDto): Promise<{ groups: GroupView[] }> {
+    return {
+      groups: await this.groups.list({
+        search: query.search,
+        attributeKeys: query.attributeKeys,
+      }),
+    };
   }
 
   /**

@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import type { RateLimitRule } from '../../../rate-limit/rate-limiter.js';
 import { RateLimiter } from '../../../rate-limit/rate-limiter.js';
 import { PasswordService } from '../../password/password.service.js';
+import { AttributesService } from '../../attributes/attributes.service.js';
 import { AccessTokenService } from '../../token/access-token.service.js';
 import { RefreshTokenService } from '../../token/refresh-token.service.js';
 import type { RefreshToken } from '../../token/entities/refresh-token.entity.js';
@@ -53,6 +54,7 @@ export class SessionService {
     private readonly refreshTokens: RefreshTokenService,
     private readonly rateLimiter: RateLimiter,
     private readonly config: ConfigService,
+    private readonly attributes: AttributesService,
   ) {}
 
   /**
@@ -115,7 +117,9 @@ export class SessionService {
 
     const profile = await this.profiles.findByUserId(user.id);
     const session = await this.issueSession(user.id, meta);
-    return { ...session, user: toUserView(user, profile) };
+    const view = toUserView(user, profile);
+    view.attributes = await this.attributes.effectiveKeys(user.id);
+    return { ...session, user: view };
   }
 
   /**
@@ -150,10 +154,13 @@ export class SessionService {
       expiresAtMs: access.expiresAtMs,
     });
 
+    const view = toUserView(user, profile);
+    view.attributes = await this.attributes.effectiveKeys(userId);
+
     return {
       accessToken: access.token,
       refreshToken: token,
-      user: toUserView(user, profile),
+      user: view,
     };
   }
 

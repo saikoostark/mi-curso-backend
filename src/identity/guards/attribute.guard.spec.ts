@@ -20,7 +20,7 @@ class CanReadThings extends AttributeGuard {
 
 /** Request shape used by the guard. */
 interface GuardRequest {
-  user?: { id: string; isSuperuser: boolean };
+  user?: { id: string; isSuperuser: boolean; isStaff: boolean };
 }
 
 /** Minimal ExecutionContext wrapping a fake request. */
@@ -74,17 +74,33 @@ describe('AttributeGuard', () => {
   it('lets superusers pass without an attribute lookup', async () => {
     await expect(
       guard.canActivate(
-        contextFor({ user: { id: 'root', isSuperuser: true } }),
+        contextFor({ user: { id: 'root', isSuperuser: true, isStaff: false } }),
       ),
     ).resolves.toBe(true);
     expect(hasAll).not.toHaveBeenCalled();
   });
 
-  it('passes when the actor holds the required key', async () => {
+  it('reports 403 when a non-staff caller holds the key', async () => {
+    hasAll.mockResolvedValue(true);
+
+    const error = await httpError(() =>
+      guard.canActivate(
+        contextFor({ user: { id: 'u', isSuperuser: false, isStaff: false } }),
+      ),
+    );
+
+    expect(error.status).toBe(403);
+    expect(error.body.code).toBe(ATTRIBUTE_ERRORS.staffRequired);
+    expect(hasAll).not.toHaveBeenCalled();
+  });
+
+  it('passes when a staff actor holds the required key', async () => {
     hasAll.mockResolvedValue(true);
 
     await expect(
-      guard.canActivate(contextFor({ user: { id: 'u', isSuperuser: false } })),
+      guard.canActivate(
+        contextFor({ user: { id: 'u', isSuperuser: false, isStaff: true } }),
+      ),
     ).resolves.toBe(true);
     expect(hasAll).toHaveBeenCalledWith('u', ['things:read']);
   });
@@ -93,7 +109,9 @@ describe('AttributeGuard', () => {
     hasAll.mockResolvedValue(false);
 
     const error = await httpError(() =>
-      guard.canActivate(contextFor({ user: { id: 'u', isSuperuser: false } })),
+      guard.canActivate(
+        contextFor({ user: { id: 'u', isSuperuser: false, isStaff: true } }),
+      ),
     );
 
     expect(error.status).toBe(403);

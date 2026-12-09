@@ -7,6 +7,8 @@
 export const ADMIN_USER_ERRORS = {
   superuserProtected: 'superuser_protected',
   cannotDeleteSelf: 'cannot_delete_self',
+  cannotChangeOwnSuperuser: 'cannot_change_own_superuser',
+  cannotChangeOwnStaff: 'cannot_change_own_staff',
   notDeleted: 'not_deleted',
 } as const;
 

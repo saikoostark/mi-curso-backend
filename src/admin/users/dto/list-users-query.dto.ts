@@ -1,10 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
+  IsDate,
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/http/pagination.js';
@@ -38,6 +41,23 @@ const parseBoolean = ({ value }: { value: unknown }): unknown => {
 /** Lowercases the sort direction. */
 const normalizeOrder = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.toLowerCase() : value;
+
+/** Converts an ISO date string into a `Date` before validation. */
+const parseDate = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' && value.trim() !== '' ? new Date(value) : undefined;
+
+/** Splits a comma-separated filter into a trimmed, de-duplicated list. */
+const parseList = ({ value }: { value: unknown }): unknown => {
+  const raw = Array.isArray(value) ? value : [value];
+  const parts = raw
+    .flatMap((entry) =>
+      typeof entry === 'string' ? entry.split(',') : [String(entry)],
+    )
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+
+  return parts.length > 0 ? [...new Set(parts)] : undefined;
+};
 
 /**
  * Query parameters for `GET /users`: 1-based paging plus optional filters.
@@ -86,6 +106,48 @@ export class ListUsersQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsBoolean()
   isSuperuser?: boolean;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Inclusive lower bound on the registration time.',
+  })
+  @Transform(parseDate)
+  @IsOptional()
+  @IsDate()
+  joinedFrom?: Date;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Inclusive upper bound on the registration time.',
+  })
+  @Transform(parseDate)
+  @IsOptional()
+  @IsDate()
+  joinedTo?: Date;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Only members of these groups (comma-separated or repeated parameter).',
+  })
+  @Transform(parseList)
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  groupIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Only users that effectively hold at least one of these attribute keys, directly or through a group.',
+  })
+  @Transform(parseList)
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  attributeKeys?: string[];
 
   @ApiPropertyOptional({
     enum: ['createdAt', 'email', 'username'],

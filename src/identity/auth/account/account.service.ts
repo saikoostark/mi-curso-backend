@@ -3,6 +3,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { AttributesService } from '../../attributes/attributes.service.js';
 import { PasswordService } from '../../password/password.service.js';
 import { TOKEN_ERRORS } from '../../token/token.error-codes.js';
 import { UserProfilesService } from '../../users/user-profiles.service.js';
@@ -30,6 +31,7 @@ export class AccountService {
     private readonly passwords: PasswordService,
     private readonly passwordUpdate: PasswordUpdateService,
     private readonly deletion: AccountDeletionService,
+    private readonly attributes: AttributesService,
   ) {}
 
   /**
@@ -49,7 +51,9 @@ export class AccountService {
     }
 
     const profile = await this.profiles.findByUserId(userId);
-    return toUserView(user, profile);
+    const view = toUserView(user, profile);
+    view.attributes = await this.attributes.effectiveKeys(userId);
+    return view;
   }
 
   /**

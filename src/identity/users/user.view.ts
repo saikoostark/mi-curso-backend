@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { User } from './user.entity.js';
 import type { UserProfile } from './user-profile.entity.js';
 
@@ -34,12 +34,24 @@ export class UserProfileView {
   avatarUrl: string | null;
 }
 
+/** Membership summary attached to admin user reads. */
+export class UserGroupRef {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'Moderators' })
+  name: string;
+}
+
 /**
  * Public representation of a user: account fields plus the flattened profile.
  *
  * Credential material is never included. Self-service responses (`/auth/me`,
  * login and refresh) and the admin reads use this shape, so clients keep seeing
  * one object even though storage and services are split.
+ *
+ * `attributes`, `directAttributes` and `groups` are only filled by the admin
+ * reads; self-service responses leave them out.
  */
 export class UserView extends UserProfileView {
   @ApiProperty({
@@ -57,6 +69,13 @@ export class UserView extends UserProfileView {
   @ApiProperty({ example: false })
   isSuperuser: boolean;
 
+  @ApiProperty({
+    example: false,
+    description:
+      'Staff flag: the account may use the administration surface. Actions there still need the matching attributes.',
+  })
+  isStaff: boolean;
+
   @ApiProperty({ example: true })
   emailVerified: boolean;
 
@@ -70,6 +89,25 @@ export class UserView extends UserProfileView {
 
   @ApiProperty({ format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
   createdAt: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Effective attribute keys (direct grants plus group attributes). Filled by admin reads and by `/auth/me`, login and refresh so the client can gate the admin navigation.',
+  })
+  attributes?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Admin reads only: attribute keys granted directly on the user.',
+  })
+  directAttributes?: string[];
+
+  @ApiPropertyOptional({
+    type: [UserGroupRef],
+    description: 'Admin reads only: groups the user belongs to.',
+  })
+  groups?: UserGroupRef[];
 }
 
 /**
@@ -83,6 +121,7 @@ export interface UserViewRow {
   email: string;
   username: string;
   isSuperuser: boolean;
+  isStaff: boolean;
   emailVerifiedAt: Date | string | null;
   deletedAt: Date | string | null;
   createdAt: Date | string;
@@ -129,6 +168,7 @@ export function toUserView(user: User, profile: UserProfile | null): UserView {
     email: user.email,
     username: user.username,
     isSuperuser: user.isSuperuser,
+    isStaff: user.isStaff,
     emailVerifiedAt: user.emailVerifiedAt,
     deletedAt: user.deletedAt,
     createdAt: user.createdAt,
@@ -157,6 +197,7 @@ export function toUserViewFromRow(row: UserViewRow): UserView {
     bio: row.bio,
     avatarUrl: row.avatarUrl,
     isSuperuser: row.isSuperuser,
+    isStaff: row.isStaff,
     emailVerified: row.emailVerifiedAt !== null,
     deletedAt: row.deletedAt ? new Date(row.deletedAt).toISOString() : null,
     createdAt: new Date(row.createdAt).toISOString(),

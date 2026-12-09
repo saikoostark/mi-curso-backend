@@ -24,16 +24,30 @@ export class GroupViewDto {
     description: 'Attribute keys attached to the group.',
   })
   attributes: string[];
+
+  @ApiProperty({ example: 4, description: 'Number of members in the group.' })
+  memberCount: number;
 }
 
-/** Public representation of a group including its member ids. */
+/** One member of a group as returned by the detail read. */
+export class GroupMemberDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'learner1' })
+  username: string;
+
+  @ApiProperty({ example: 'learner1@micurso.test' })
+  email: string;
+}
+
+/** Public representation of a group including its members. */
 export class GroupDetailDto extends GroupViewDto {
   @ApiProperty({
-    type: [String],
-    format: 'uuid',
-    description: 'Ids of the users that belong to the group.',
+    type: [GroupMemberDto],
+    description: 'Users that belong to the group.',
   })
-  members: string[];
+  members: GroupMemberDto[];
 }
 
 /** Payload of `GET /groups`. */

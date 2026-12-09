@@ -67,6 +67,14 @@ export class User {
   isSuperuser: boolean;
 
   /**
+   * Django-style staff flag: the account may enter the administration surface.
+   * It is necessary but not sufficient — every admin route still checks the
+   * concrete attributes of the caller. Superusers pass regardless.
+   */
+  @Column({ type: 'boolean', default: false })
+  isStaff: boolean;
+
+  /**
    * RETIRED capability column. The creator-application flow was removed; any
    * authenticated account may create courses. The column stays for history
    * and is no longer read or written by the application.

@@ -209,7 +209,8 @@ export class CoursesReadService {
       query.andWhere(
         `(course.title ILIKE :search ESCAPE '\\'` +
           ` OR course.slug ILIKE :search ESCAPE '\\'` +
-          ` OR owner.username ILIKE :search ESCAPE '\\')`,
+          ` OR owner.username ILIKE :search ESCAPE '\\'` +
+          ` OR owner.email ILIKE :search ESCAPE '\\')`,
         { search: `%${escapeLike(options.search)}%` },
       );
     }
@@ -284,7 +285,8 @@ export class CoursesReadService {
       query.andWhere(
         `(course.title ILIKE :search ESCAPE '\\'` +
           ` OR course.slug ILIKE :search ESCAPE '\\'` +
-          ` OR owner.username ILIKE :search ESCAPE '\\')`,
+          ` OR owner.username ILIKE :search ESCAPE '\\'` +
+          ` OR owner.email ILIKE :search ESCAPE '\\')`,
         { search: `%${escapeLike(options.search)}%` },
       );
     }

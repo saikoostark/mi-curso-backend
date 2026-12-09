@@ -1,6 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { RateLimiter } from '../../../rate-limit/rate-limiter.js';
+import type { AttributesService } from '../../attributes/attributes.service.js';
 import type { AuthenticatedUser } from '../../decorators/current-user.decorator.js';
 import { PasswordService } from '../../password/password.service.js';
 import type { AccessTokenService } from '../../token/access-token.service.js';
@@ -25,6 +26,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     passwordHash: 'stored-hash',
     emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
     isSuperuser: false,
+    isStaff: false,
     passwordResetRequired: false,
     deletedAt: null,
     createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -72,6 +74,7 @@ function makeActor(
   return {
     id: 'user-1',
     isSuperuser: false,
+    isStaff: false,
     jti: 'current-jti',
     accessExpiresAtMs: Date.now() + 60_000,
     ...overrides,
@@ -103,6 +106,7 @@ describe('SessionService', () => {
   let refreshTokens: ReturnType<typeof createRefreshTokensMock>;
   let rateLimiter: ReturnType<typeof createRateLimiterMock>;
   let config: ReturnType<typeof createConfigMock>;
+  let attributes: ReturnType<typeof createAttributesMock>;
   let service: SessionService;
 
   const meta: RequestMeta = { ip: '1.2.3.4', userAgent: 'vitest' };
@@ -115,6 +119,7 @@ describe('SessionService', () => {
     refreshTokens = createRefreshTokensMock();
     rateLimiter = createRateLimiterMock();
     config = createConfigMock();
+    attributes = createAttributesMock();
 
     service = new SessionService(
       users as unknown as UsersService,
@@ -124,6 +129,7 @@ describe('SessionService', () => {
       refreshTokens as unknown as RefreshTokenService,
       rateLimiter as unknown as RateLimiter,
       config as unknown as ConfigService,
+      attributes as unknown as AttributesService,
     );
   });
 
@@ -427,6 +433,13 @@ describe('SessionService', () => {
     });
   });
 });
+
+/** AttributesService mock: no grants beyond the catalog-less default. */
+function createAttributesMock() {
+  return {
+    effectiveKeys: vi.fn().mockResolvedValue([]),
+  };
+}
 
 /** UsersService mock with per-method vi.fn()s. */
 function createUsersMock() {

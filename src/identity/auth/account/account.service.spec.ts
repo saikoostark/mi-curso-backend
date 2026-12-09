@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import type { AttributesService } from '../../attributes/attributes.service.js';
 import { PasswordService } from '../../password/password.service.js';
 import { TOKEN_ERRORS } from '../../token/token.error-codes.js';
 import type { UserProfile } from '../../users/user-profile.entity.js';
@@ -20,6 +21,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     passwordHash: 'stored-hash',
     emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
     isSuperuser: false,
+    isStaff: false,
     passwordResetRequired: false,
     deletedAt: null,
     createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -64,6 +66,7 @@ describe('AccountService', () => {
   let passwords: PasswordService;
   let passwordUpdate: ReturnType<typeof createPasswordUpdateMock>;
   let deletion: ReturnType<typeof createDeletionMock>;
+  let attributes: ReturnType<typeof createAttributesMock>;
   let service: AccountService;
 
   const dto: ChangePasswordDto = {
@@ -78,6 +81,7 @@ describe('AccountService', () => {
     passwords = new PasswordService();
     passwordUpdate = createPasswordUpdateMock();
     deletion = createDeletionMock();
+    attributes = createAttributesMock();
 
     service = new AccountService(
       users as unknown as UsersService,
@@ -85,6 +89,7 @@ describe('AccountService', () => {
       passwords,
       passwordUpdate as unknown as PasswordUpdateService,
       deletion as unknown as AccountDeletionService,
+      attributes as unknown as AttributesService,
     );
   });
 
@@ -285,6 +290,13 @@ function createProfilesMock() {
 function createPasswordUpdateMock() {
   return {
     updatePassword: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+/** AttributesService mock: no direct or inherited grants. */
+function createAttributesMock() {
+  return {
+    effectiveKeys: vi.fn().mockResolvedValue([]),
   };
 }
 

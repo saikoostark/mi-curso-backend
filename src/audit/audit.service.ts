@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
+import { User } from '../identity/users/user.entity.js';
 import { AuditLog } from './audit-log.entity.js';
 import type { AuditLogView } from './audit-log.view.js';
 import { toAuditLogView } from './audit-log.view.js';
@@ -24,8 +25,13 @@ export interface AuditLogListOptions {
   /** Case-insensitive partial match on the route-based action. */
   action?: string;
   actorUserId?: string;
+  /** Case-insensitive partial match on the actor's email or username. */
+  actorSearch?: string;
   targetType?: string;
+  /** Case-insensitive partial match on the target id. */
   targetId?: string;
+  /** Case-insensitive partial match on the client IP. */
+  ip?: string;
   success?: boolean;
   /** Inclusive lower bound on `createdAt`. */
   from?: Date;
@@ -71,14 +77,15 @@ export class AuditService {
   async list(options: AuditLogListOptions): Promise<AuditLogPage> {
     const query = this.repository
       .createQueryBuilder('log')
+      .leftJoin(User, 'actor', 'actor.id = log.actorUserId')
       .orderBy('log.createdAt', 'DESC')
       .addOrderBy('log.id', 'DESC')
       .skip(options.offset)
       .take(options.limit);
 
     if (options.action) {
-      query.andWhere('log.action ILIKE :action', {
-        action: `%${options.action}%`,
+      query.andWhere("log.action ILIKE :action ESCAPE '\\'", {
+        action: `%${escapeLike(options.action)}%`,
       });
     }
     if (options.actorUserId) {
@@ -86,14 +93,26 @@ export class AuditService {
         actorUserId: options.actorUserId,
       });
     }
+    if (options.actorSearch) {
+      query.andWhere(
+        `(actor.email ILIKE :actorSearch ESCAPE '\\'` +
+          ` OR actor.username ILIKE :actorSearch ESCAPE '\\')`,
+        { actorSearch: `%${escapeLike(options.actorSearch)}%` },
+      );
+    }
     if (options.targetType) {
       query.andWhere('log.targetType = :targetType', {
         targetType: options.targetType,
       });
     }
     if (options.targetId) {
-      query.andWhere('log.targetId = :targetId', {
-        targetId: options.targetId,
+      query.andWhere("log.targetId ILIKE :targetId ESCAPE '\\'", {
+        targetId: `%${escapeLike(options.targetId)}%`,
+      });
+    }
+    if (options.ip) {
+      query.andWhere("log.ip ILIKE :ip ESCAPE '\\'", {
+        ip: `%${escapeLike(options.ip)}%`,
       });
     }
     if (options.success !== undefined) {
@@ -129,4 +148,9 @@ export class AuditService {
     });
     return result.affected ?? 0;
   }
+}
+
+/** Escapes LIKE wildcards so user input matches literally. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }

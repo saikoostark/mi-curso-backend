@@ -9,6 +9,7 @@ import { AttributesService } from '../../identity/attributes/attributes.service.
 import { GroupAttribute } from '../../identity/groups/group-attribute.entity.js';
 import { GroupMember } from '../../identity/groups/group-member.entity.js';
 import { Group } from '../../identity/groups/group.entity.js';
+import { User } from '../../identity/users/user.entity.js';
 import { UsersService } from '../../identity/users/users.service.js';
 import { GROUP_ERRORS } from './groups.error-codes.js';
 
@@ -18,11 +19,28 @@ export interface GroupView {
   name: string;
   description: string | null;
   attributes: string[];
+  /** Number of members; filled by list and detail reads. */
+  memberCount: number;
 }
 
-/** A group with its member ids. */
+/** One group member as returned by the detail read. */
+export interface GroupMemberView {
+  id: string;
+  username: string;
+  email: string;
+}
+
+/** A group with its members. */
 export interface GroupDetail extends GroupView {
-  members: string[];
+  members: GroupMemberView[];
+}
+
+/** Optional list filters for the admin group list. */
+export interface GroupListOptions {
+  /** Case-insensitive partial match on name or description. */
+  search?: string;
+  /** Only groups that carry at least one of these attributes. */
+  attributeKeys?: string[];
 }
 
 /**
@@ -59,19 +77,69 @@ export class GroupsService {
   ) {}
 
   /**
-   * Lists all groups (name order) with their attribute keys.
+   * Lists groups (name order) with their attribute keys and member counts.
    *
+   * @param options - Optional text and attribute filters.
    * @returns Group views.
    */
-  async list(): Promise<GroupView[]> {
-    const groups = await this.groups.find({ order: { name: 'ASC' } });
-    const attributeMap = await this.attributes.attributeKeysOfGroups(
-      groups.map((group) => group.id),
-    );
+  async list(options: GroupListOptions = {}): Promise<GroupView[]> {
+    const query = this.groups
+      .createQueryBuilder('group')
+      .orderBy('group.name', 'ASC');
+
+    if (options.search) {
+      query.andWhere(
+        `(group.name ILIKE :search ESCAPE '\\'` +
+          ` OR group.description ILIKE :search ESCAPE '\\')`,
+        { search: `%${options.search.replace(/[\\%_]/g, '\\$&')}%` },
+      );
+    }
+
+    if (options.attributeKeys && options.attributeKeys.length > 0) {
+      query.andWhere(
+        'EXISTS (SELECT 1 FROM "group_attributes" ga' +
+          ' WHERE ga."groupId" = group.id' +
+          ' AND ga."attributeKey" IN (:...attributeKeys))',
+        { attributeKeys: options.attributeKeys },
+      );
+    }
+
+    const groups = await query.getMany();
+    const ids = groups.map((group) => group.id);
+    const [attributeMap, memberMap] = await Promise.all([
+      this.attributes.attributeKeysOfGroups(ids),
+      this.memberCounts(ids),
+    ]);
 
     return groups.map((group) =>
-      this.toView(group, attributeMap.get(group.id) ?? []),
+      this.toView(
+        group,
+        attributeMap.get(group.id) ?? [],
+        memberMap.get(group.id) ?? 0,
+      ),
     );
+  }
+
+  /** Counts members per group in one query. */
+  private async memberCounts(groupIds: string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (groupIds.length === 0) {
+      return counts;
+    }
+
+    const rows: { groupId: string; count: string }[] = await this.memberships
+      .createQueryBuilder('member')
+      .select('member.groupId', 'groupId')
+      .addSelect('COUNT(*)', 'count')
+      .where('member.groupId IN (:...groupIds)', { groupIds })
+      .groupBy('member.groupId')
+      .getRawMany();
+
+    for (const row of rows) {
+      counts.set(row.groupId, Number(row.count));
+    }
+
+    return counts;
   }
 
   /**
@@ -103,14 +171,24 @@ export class GroupsService {
   async detail(id: string): Promise<GroupDetail> {
     const group = await this.getById(id);
     const attributes = await this.attributes.groupAttributeKeys(id);
-    const members = await this.memberships.find({
-      where: { groupId: id },
-      order: { createdAt: 'ASC' },
-    });
+    const rows: { id: string; username: string; email: string }[] =
+      await this.memberships
+        .createQueryBuilder('member')
+        .innerJoin(User, 'user', 'user.id = member.userId')
+        .select('user.id', 'id')
+        .addSelect('user.username', 'username')
+        .addSelect('user.email', 'email')
+        .where('member.groupId = :id', { id })
+        .orderBy('user.username', 'ASC')
+        .getRawMany();
 
     return {
-      ...this.toView(group, attributes),
-      members: members.map((member) => member.userId),
+      ...this.toView(group, attributes, rows.length),
+      members: rows.map((member) => ({
+        id: member.id,
+        username: member.username,
+        email: member.email,
+      })),
     };
   }
 
@@ -139,7 +217,7 @@ export class GroupsService {
       }),
     );
 
-    return this.toView(group, []);
+    return this.toView(group, [], 0);
   }
 
   /**
@@ -169,8 +247,11 @@ export class GroupsService {
     }
 
     await this.groups.save(group);
-    const attributes = await this.attributes.groupAttributeKeys(id);
-    return this.toView(group, attributes);
+    const [attributes, counts] = await Promise.all([
+      this.attributes.groupAttributeKeys(id),
+      this.memberCounts([id]),
+    ]);
+    return this.toView(group, attributes, counts.get(id) ?? 0);
   }
 
   /**
@@ -278,12 +359,17 @@ export class GroupsService {
   }
 
   /** Maps a group entity plus its attribute keys to the API shape. */
-  private toView(group: Group, attributes: string[]): GroupView {
+  private toView(
+    group: Group,
+    attributes: string[],
+    memberCount: number,
+  ): GroupView {
     return {
       id: group.id,
       name: group.name,
       description: group.description,
       attributes,
+      memberCount,
     };
   }
 }

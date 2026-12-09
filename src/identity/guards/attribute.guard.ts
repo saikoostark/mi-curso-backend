@@ -55,6 +55,15 @@ export abstract class AttributeGuard implements CanActivate {
       return true;
     }
 
+    // Staff access is the licence for the administration surface; the
+    // attributes below then decide which actions inside it are allowed.
+    if (!actor.isStaff) {
+      throw new ForbiddenException({
+        code: ATTRIBUTE_ERRORS.staffRequired,
+        message: 'You need staff access for this action.',
+      });
+    }
+
     const required = [...this.attributeKeys];
     if (!(await this.attributes.hasAll(actor.id, required))) {
       throw new ForbiddenException({

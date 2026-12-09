@@ -63,6 +63,17 @@ export class ListAuditLogsQueryDto extends PaginationQueryDto {
   actorUserId?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Case-insensitive partial match on the actor email or username.',
+    maxLength: 100,
+  })
+  @Transform(normalizeText)
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  actorSearch?: string;
+
+  @ApiPropertyOptional({
     description: 'Exact target type (first path segment).',
     maxLength: 64,
     example: 'users',
@@ -74,7 +85,7 @@ export class ListAuditLogsQueryDto extends PaginationQueryDto {
   targetType?: string;
 
   @ApiPropertyOptional({
-    description: 'Exact target id, user id or attribute key.',
+    description: 'Partial target id, user id or attribute key.',
     maxLength: 128,
   })
   @Transform(normalizeText)
@@ -82,6 +93,16 @@ export class ListAuditLogsQueryDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(128)
   targetId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Partial client IP address.',
+    maxLength: 64,
+  })
+  @Transform(normalizeText)
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  ip?: string;
 
   @ApiPropertyOptional({
     type: Boolean,

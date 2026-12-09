@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SelectQueryBuilder } from 'typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { UserProfile } from '../../identity/users/user-profile.entity.js';
-import type { UserView, UserViewRow } from '../../identity/users/user.view.js';
+import type {
+  UserGroupRef,
+  UserView,
+  UserViewRow,
+} from '../../identity/users/user.view.js';
 import { toUserViewFromRow } from '../../identity/users/user.view.js';
 import { User } from '../../identity/users/user.entity.js';
 
@@ -32,6 +36,14 @@ export interface AdminUserListOptions {
   search?: string;
   emailVerified?: boolean;
   isSuperuser?: boolean;
+  /** Inclusive lower bound on the registration date. */
+  joinedFrom?: Date;
+  /** Inclusive upper bound on the registration date. */
+  joinedTo?: Date;
+  /** Only members of at least one of these groups. */
+  groupIds?: string[];
+  /** Only users that effectively hold at least one of these attributes. */
+  attributeKeys?: string[];
   sort?: AdminUserSortField;
   order?: SortOrder;
 }
@@ -43,20 +55,37 @@ const SORT_COLUMNS: Record<AdminUserSortField, string> = {
   username: 'user.username',
 };
 
+/** Raw membership row. */
+interface MemberRow {
+  userId: string;
+  groupId: string;
+  groupName: string;
+}
+
+/** Raw attribute row (direct grant or group-inherited key). */
+interface AttributeRow {
+  userId: string;
+  attributeKey: string;
+}
+
 /**
  * Read model for the admin user surface.
  *
  * List and detail reads join `users` and `user_profiles` in a single query and
  * select only the columns the response needs. The password hash is never part
- * of the projection. Ordering is deterministic (`createdAt DESC, id DESC` by
- * default) so offset pagination cannot return a row twice or skip one when
- * timestamps tie; every sortable column keeps the id tie-breaker.
+ * of the projection. Group memberships and attribute keys for the whole page
+ * are loaded in two follow-up queries (never one per row).
+ *
+ * Ordering is deterministic (`createdAt DESC, id DESC` by default) so offset
+ * pagination cannot return a row twice or skip one when timestamps tie; every
+ * sortable column keeps the id tie-breaker.
  */
 @Injectable()
 export class AdminUsersReadService {
   constructor(
     @InjectRepository(User)
     private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
   ) {}
 
   /**
@@ -80,7 +109,7 @@ export class AdminUsersReadService {
       this.applyFilters(this.readQuery(status), options).getCount(),
     ]);
 
-    return { items: rows.map(toUserViewFromRow), total };
+    return { items: await this.enrich(rows.map(toUserViewFromRow)), total };
   }
 
   /**
@@ -100,7 +129,79 @@ export class AdminUsersReadService {
     }
 
     const row = await query.getRawOne<UserViewRow>();
-    return row ? toUserViewFromRow(row) : null;
+    if (!row) {
+      return null;
+    }
+
+    const [view] = await this.enrich([toUserViewFromRow(row)]);
+    return view;
+  }
+
+  /**
+   * Adds memberships and attribute keys to a page of user views.
+   *
+   * @param items - Views from the projection query.
+   * @returns The same views with `attributes`, `directAttributes` and `groups`.
+   */
+  private async enrich(items: UserView[]): Promise<UserView[]> {
+    if (items.length === 0) {
+      return items;
+    }
+
+    const ids = items.map((item) => item.id);
+    const [members, direct, inherited] = await Promise.all([
+      this.dataSource.query<MemberRow[]>(
+        'SELECT m."userId" AS "userId", g.id AS "groupId", g.name AS "groupName"' +
+          ' FROM "user_groups" m' +
+          ' INNER JOIN "groups" g ON g.id = m."groupId"' +
+          ' WHERE m."userId" = ANY($1::uuid[])' +
+          ' ORDER BY g.name ASC',
+        [ids],
+      ),
+      this.dataSource.query<AttributeRow[]>(
+        'SELECT "userId" AS "userId", "attributeKey" AS "attributeKey"' +
+          ' FROM "user_attributes" WHERE "userId" = ANY($1::uuid[])',
+        [ids],
+      ),
+      this.dataSource.query<AttributeRow[]>(
+        'SELECT m."userId" AS "userId", ga."attributeKey" AS "attributeKey"' +
+          ' FROM "user_groups" m' +
+          ' INNER JOIN "group_attributes" ga ON ga."groupId" = m."groupId"' +
+          ' WHERE m."userId" = ANY($1::uuid[])',
+        [ids],
+      ),
+    ]);
+
+    const groups = new Map<string, UserGroupRef[]>();
+    for (const row of members) {
+      const list = groups.get(row.userId) ?? [];
+      list.push({ id: row.groupId, name: row.groupName });
+      groups.set(row.userId, list);
+    }
+
+    const directKeys = new Map<string, Set<string>>();
+    for (const row of direct) {
+      const set = directKeys.get(row.userId) ?? new Set<string>();
+      set.add(row.attributeKey);
+      directKeys.set(row.userId, set);
+    }
+
+    const effective = new Map<string, Set<string>>();
+    for (const row of [...direct, ...inherited]) {
+      const set = effective.get(row.userId) ?? new Set<string>();
+      set.add(row.attributeKey);
+      effective.set(row.userId, set);
+    }
+
+    return items.map((item) => {
+      const directSet = directKeys.get(item.id) ?? new Set<string>();
+      const view: UserView = Object.assign({}, item, {
+        directAttributes: [...directSet].sort(),
+        attributes: [...(effective.get(item.id) ?? new Set<string>())].sort(),
+        groups: groups.get(item.id) ?? [],
+      });
+      return view;
+    });
   }
 
   /**
@@ -114,7 +215,14 @@ export class AdminUsersReadService {
     query: SelectQueryBuilder<User>,
     options: Pick<
       AdminUserListOptions,
-      'status' | 'search' | 'emailVerified' | 'isSuperuser'
+      | 'status'
+      | 'search'
+      | 'emailVerified'
+      | 'isSuperuser'
+      | 'joinedFrom'
+      | 'joinedTo'
+      | 'groupIds'
+      | 'attributeKeys'
     >,
   ): SelectQueryBuilder<User> {
     const status = options.status ?? 'active';
@@ -148,6 +256,40 @@ export class AdminUsersReadService {
       });
     }
 
+    if (options.joinedFrom) {
+      query.andWhere('user.createdAt >= :joinedFrom', {
+        joinedFrom: options.joinedFrom,
+      });
+    }
+
+    if (options.joinedTo) {
+      query.andWhere('user.createdAt <= :joinedTo', {
+        joinedTo: options.joinedTo,
+      });
+    }
+
+    if (options.groupIds && options.groupIds.length > 0) {
+      query.andWhere(
+        'EXISTS (SELECT 1 FROM "user_groups" gm' +
+          ' WHERE gm."userId" = user.id' +
+          ' AND gm."groupId" IN (:...groupIds))',
+        { groupIds: options.groupIds },
+      );
+    }
+
+    if (options.attributeKeys && options.attributeKeys.length > 0) {
+      query.andWhere(
+        '(EXISTS (SELECT 1 FROM "user_attributes" ua' +
+          ' WHERE ua."userId" = user.id' +
+          ' AND ua."attributeKey" IN (:...attributeKeys))' +
+          ' OR EXISTS (SELECT 1 FROM "user_groups" gm' +
+          ' INNER JOIN "group_attributes" ga ON ga."groupId" = gm."groupId"' +
+          ' WHERE gm."userId" = user.id' +
+          ' AND ga."attributeKey" IN (:...attributeKeys)))',
+        { attributeKeys: options.attributeKeys },
+      );
+    }
+
     return query;
   }
 
@@ -174,6 +316,7 @@ export class AdminUsersReadService {
       .addSelect('user.email', 'email')
       .addSelect('user.username', 'username')
       .addSelect('user.isSuperuser', 'isSuperuser')
+      .addSelect('user.isStaff', 'isStaff')
       .addSelect('user.emailVerifiedAt', 'emailVerifiedAt')
       .addSelect('user.deletedAt', 'deletedAt')
       .addSelect('user.createdAt', 'createdAt')
