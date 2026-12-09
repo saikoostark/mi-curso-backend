@@ -142,6 +142,20 @@ export class CourseView {
   enrollmentCount: number;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 4.5,
+    description: 'Mean star rating rounded to two decimals; null when unrated.',
+  })
+  ratingAverage: number | null;
+
+  @ApiProperty({ example: 8, description: 'Number of learner ratings.' })
+  ratingCount: number;
+
+  @ApiProperty({ example: 3, description: 'Number of course comments.' })
+  commentCount: number;
+
+  @ApiProperty({
     format: 'date-time',
     nullable: true,
     example: '2026-01-01T00:00:00.000Z',
@@ -181,6 +195,9 @@ export interface CourseViewRow {
   visibility: CourseVisibility;
   status: CourseStatus;
   enrollmentCount: number;
+  ratingAverage: string | number | null;
+  ratingCount: string | number;
+  commentCount: string | number;
   publishedAt: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -221,6 +238,12 @@ export function toCourseViewFromRow(
     visibility: row.visibility,
     status: row.status,
     enrollmentCount: row.enrollmentCount,
+    ratingAverage:
+      row.ratingAverage === null || row.ratingAverage === undefined
+        ? null
+        : Number(row.ratingAverage),
+    ratingCount: Number(row.ratingCount ?? 0),
+    commentCount: Number(row.commentCount ?? 0),
     publishedAt: toIso(row.publishedAt),
     createdAt: toIso(row.createdAt) as string,
     updatedAt: toIso(row.updatedAt) as string,

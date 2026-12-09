@@ -238,6 +238,23 @@ export class CoursesReadService {
       .addSelect('course.visibility', 'visibility')
       .addSelect('course.status', 'status')
       .addSelect('course.enrollmentCount', 'enrollmentCount')
+      // Engagement aggregates computed per row. They are indexed by courseId
+      // and keep the list projection a single query instead of N+1 lookups.
+      .addSelect(
+        '(SELECT ROUND(AVG(rating.rating)::numeric, 2) FROM "course_ratings" rating' +
+          ' WHERE rating."courseId" = course.id)',
+        'ratingAverage',
+      )
+      .addSelect(
+        '(SELECT COUNT(*) FROM "course_ratings" rating' +
+          ' WHERE rating."courseId" = course.id)',
+        'ratingCount',
+      )
+      .addSelect(
+        '(SELECT COUNT(*) FROM "course_comments" comment_count' +
+          ' WHERE comment_count."courseId" = course.id)',
+        'commentCount',
+      )
       .addSelect('course.publishedAt', 'publishedAt')
       .addSelect('course.createdAt', 'createdAt')
       .addSelect('course.updatedAt', 'updatedAt')
