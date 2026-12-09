@@ -16,6 +16,7 @@ import { IdentityModule } from './identity/identity.module.js';
 import { MediaModule } from './media/media.module.js';
 import { CatalogsModule } from './courses/catalogs/catalogs.module.js';
 import { CoursesModule } from './courses/courses.module.js';
+import { EngagementModule } from './engagement/engagement.module.js';
 import { EnrollmentsModule } from './enrollments/enrollments.module.js';
 import { WalletsModule } from './wallets/wallets.module.js';
 
@@ -54,6 +55,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     MediaModule,
     WalletsModule,
     EnrollmentsModule,
+    EngagementModule,
     CommerceModule,
     AdminModule,
   ],
