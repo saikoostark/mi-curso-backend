@@ -91,11 +91,17 @@ export class CurriculumService {
   async curriculum(
     actor: AuthenticatedUser | undefined,
     courseId: string,
+    viewAs?: 'anonymous' | 'student',
   ): Promise<CurriculumView> {
-    const course = await this.courses.findVisible(actor, courseId);
+    const course = await this.courses.findVisible(actor, courseId, viewAs);
     const viewer = course.viewer;
+    // A preview deliberately disables manager access so the returned URLs and
+    // attachment links match what a real learner would receive.
+    const isPreview = viewer?.previewAs != null;
     const isManager =
-      actor !== undefined && (actor.id === course.ownerId || actor.isSuperuser);
+      !isPreview &&
+      actor !== undefined &&
+      (actor.id === course.ownerId || (await this.courses.isOversight(actor)));
 
     return this.reads.curriculum(courseId, {
       isManager,
@@ -202,6 +208,7 @@ export class CurriculumService {
       if (!result.affected) {
         throw sectionNotFound();
       }
+      await recomputeCourseDuration(manager, courseId);
     });
   }
 
@@ -230,6 +237,11 @@ export class CurriculumService {
         await assertVideoAsset(manager, actor, input.videoAssetId);
       }
 
+      const asset =
+        input.videoAssetId != null
+          ? await assertVideoAsset(manager, actor, input.videoAssetId)
+          : null;
+
       const repository = manager.getRepository(Lesson);
       const position = await nextPosition(
         repository.createQueryBuilder('lesson'),
@@ -237,7 +249,7 @@ export class CurriculumService {
         { sectionId },
       );
 
-      return repository.save(
+      const saved = await repository.save(
         repository.create({
           sectionId,
           title: input.title,
@@ -245,11 +257,14 @@ export class CurriculumService {
           videoUrl: input.videoUrl ?? null,
           videoAssetId: input.videoAssetId ?? null,
           thumbnailUrl: input.thumbnailUrl ?? null,
-          durationSeconds: input.durationSeconds ?? null,
+          // A lesson without an explicit duration inherits the video asset's.
+          durationSeconds: input.durationSeconds ?? asset?.durationSeconds ?? null,
           isPreview: input.isPreview ?? false,
           position,
         }),
       );
+      await recomputeCourseDuration(manager, courseId);
+      return saved;
     });
 
     return toLessonView(lesson, MANAGER_ACCESS);
@@ -295,9 +310,10 @@ export class CurriculumService {
       if (input.videoUrl !== undefined) {
         lesson.videoUrl = input.videoUrl;
       }
+      let asset: MediaAsset | null = null;
       if (input.videoAssetId !== undefined) {
         if (input.videoAssetId !== null) {
-          await assertVideoAsset(manager, actor, input.videoAssetId);
+          asset = await assertVideoAsset(manager, actor, input.videoAssetId);
         }
         lesson.videoAssetId = input.videoAssetId;
       }
@@ -306,12 +322,15 @@ export class CurriculumService {
       }
       if (input.durationSeconds !== undefined) {
         lesson.durationSeconds = input.durationSeconds;
+      } else if (lesson.durationSeconds === null && asset?.durationSeconds != null) {
+        lesson.durationSeconds = asset.durationSeconds;
       }
       if (input.isPreview !== undefined) {
         lesson.isPreview = input.isPreview;
       }
 
       await repository.save(lesson);
+      await recomputeCourseDuration(manager, courseId);
       return toLessonView(lesson, MANAGER_ACCESS);
     });
   }
@@ -342,6 +361,7 @@ export class CurriculumService {
       if (!result.affected) {
         throw lessonNotFound();
       }
+      await recomputeCourseDuration(manager, courseId);
     });
   }
 
@@ -642,7 +662,7 @@ async function assertVideoAsset(
   manager: EntityManager,
   actor: AuthenticatedUser,
   id: string,
-): Promise<void> {
+): Promise<MediaAsset> {
   const asset = await manager.getRepository(MediaAsset).findOne({
     where: { id },
   });
@@ -658,6 +678,29 @@ async function assertVideoAsset(
       message: 'Only video assets can be set as a lesson video.',
     });
   }
+  return asset;
+}
+
+/**
+ * Recomputes the persisted course duration from its lessons.
+ *
+ * Runs inside the same transaction as the curriculum write, so the column can
+ * never drift from the lesson rows served to clients.
+ *
+ * @param manager - Transaction manager.
+ * @param courseId - Course id.
+ */
+async function recomputeCourseDuration(
+  manager: EntityManager,
+  courseId: string,
+): Promise<void> {
+  await manager.query(
+    'UPDATE "courses" course SET "durationSeconds" = COALESCE((' +
+      'SELECT SUM(lesson."durationSeconds") FROM "lessons" lesson' +
+      ' INNER JOIN "course_sections" section ON section."id" = lesson."sectionId"' +
+      ' WHERE section."courseId" = $1), 0) WHERE course."id" = $1',
+    [courseId],
+  );
 }
 
 /** Builds the canonical media-not-found exception. */

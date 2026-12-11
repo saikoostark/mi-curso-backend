@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Headers,
@@ -33,6 +34,7 @@ import {
   PurchaseResponseDto,
 } from './dto/purchase.dto.js';
 import { PurchaseView } from './purchase.view.js';
+import { EnrollCourseDto } from '../coupons/dto/coupon.dto.js';
 
 /**
  * Learner commerce surface.
@@ -74,11 +76,13 @@ export class CommerceController {
     @CurrentUser() actor: AuthenticatedUser,
     @Param('courseId', ParseUUIDPipe) courseId: string,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() dto: EnrollCourseDto,
   ) {
     return this.commerce.purchase(
       actor,
       courseId,
       requireIdempotencyKey(idempotencyKey),
+      dto.couponCode,
     );
   }
 

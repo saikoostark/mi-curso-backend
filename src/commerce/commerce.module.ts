@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Course } from '../courses/course.entity.js';
+import { CouponsModule } from '../coupons/coupons.module.js';
 import { Enrollment } from '../enrollments/enrollment.entity.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { LedgerAccount } from '../wallets/ledger-account.entity.js';
@@ -34,6 +35,7 @@ import { Purchase } from './purchase.entity.js';
     ]),
     IdentityModule,
     WalletsModule,
+    CouponsModule,
   ],
   controllers: [CommerceController, AdminPurchasesController],
   providers: [CommerceService, CommerceReadService],

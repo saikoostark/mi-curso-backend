@@ -9,11 +9,13 @@ import { DataSource, In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import { uniqueViolationConstraint } from '../database/unique-violation.js';
 import { EnrollmentsAccessService } from '../enrollments/enrollments-access.service.js';
+import { AttributesService } from '../identity/attributes/attributes.service.js';
 import type { AuthenticatedUser } from '../identity/decorators/current-user.decorator.js';
 import { UsersService } from '../identity/users/users.service.js';
 import { Catalog } from './catalogs/catalog.entity.js';
 import { CATALOG_ERRORS } from './catalogs/catalogs.error-codes.js';
 import { CourseCatalog } from './catalogs/course-catalog.entity.js';
+import { COURSES_ATTRIBUTES } from './courses.attributes.js';
 import type { CourseStatus, CourseVisibility } from './course.entity.js';
 import { Course } from './course.entity.js';
 import type { CourseView } from './course.view.js';
@@ -64,7 +66,32 @@ export class CoursesService {
     private readonly reads: CoursesReadService,
     private readonly users: UsersService,
     private readonly enrollments: EnrollmentsAccessService,
+    private readonly attributes: AttributesService,
   ) {}
+
+  /**
+   * Whether the caller oversees every course: the superuser, or staff holding
+   * `courses:read`.
+   *
+   * Oversight grants full content access (every lesson unlocked) and the
+   * owner-only preview switch, without being enrolled. Staff without
+   * `courses:read` are treated like any other reader.
+   *
+   * @param actor - Optional authenticated caller.
+   * @returns True when the caller may inspect any course in full.
+   */
+  async isOversight(actor: AuthenticatedUser | undefined): Promise<boolean> {
+    if (!actor) {
+      return false;
+    }
+    if (actor.isSuperuser) {
+      return true;
+    }
+    if (!actor.isStaff) {
+      return false;
+    }
+    return this.attributes.hasAll(actor.id, [COURSES_ATTRIBUTES.read.key]);
+  }
 
   /**
    * Creates a draft owned by the caller.
@@ -183,6 +210,7 @@ export class CoursesService {
   async findVisible(
     actor: AuthenticatedUser | undefined,
     id: string,
+    viewAs?: 'anonymous' | 'student',
   ): Promise<CourseView> {
     const course = await this.reads.detail(id);
     if (!course) {
@@ -190,7 +218,8 @@ export class CoursesService {
     }
 
     const isOwner = actor !== undefined && actor.id === course.ownerId;
-    const isManager = isOwner || (actor?.isSuperuser ?? false);
+    const isOversight = await this.isOversight(actor);
+    const isManager = isOwner || isOversight;
     const enrollment = actor
       ? await this.enrollments.statusFor(actor.id, course.id)
       : null;
@@ -201,11 +230,25 @@ export class CoursesService {
       throw notFound();
     }
 
+    // Only an owner or admin may ask the API to pretend they are a learner.
+    if (viewAs !== undefined && actor !== undefined && isManager) {
+      course.viewer = {
+        isOwner: false,
+        enrollmentStatus: viewAs === 'student' ? 'active' : null,
+        canAccessContent: viewAs === 'student',
+        isPurchasable: false,
+        previewAs: viewAs,
+      };
+      return course;
+    }
+
     course.viewer = {
       isOwner,
       enrollmentStatus: enrollment,
       canAccessContent: isManager || enrollment === 'active',
-      isPurchasable: isPubliclyReadable && !isOwner && enrollment !== 'active',
+      isPurchasable:
+        isPubliclyReadable && !isOwner && !isManager && enrollment !== 'active',
+      previewAs: null,
     };
     return course;
   }

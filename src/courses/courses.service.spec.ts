@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import type { EnrollmentsAccessService } from '../enrollments/enrollments-access.service.js';
+import type { AttributesService } from '../identity/attributes/attributes.service.js';
 import type { AuthenticatedUser } from '../identity/decorators/current-user.decorator.js';
 import type { UsersService } from '../identity/users/users.service.js';
 import type { CourseView } from './course.view.js';
@@ -51,12 +52,17 @@ function buildService(
   enrollments: Partial<EnrollmentsAccessService> = {
     statusFor: vi.fn().mockResolvedValue(null),
   },
+  heldAttributes: string[] = [],
 ) {
   return new CoursesService(
     {} as DataSource,
     reads as CoursesReadService,
     users as UsersService,
     enrollments as EnrollmentsAccessService,
+    {
+      hasAll: async (_userId: string, keys: string[]) =>
+        keys.every((key) => heldAttributes.includes(key)),
+    } as AttributesService,
   );
 }
 
@@ -72,6 +78,7 @@ describe('CoursesService', () => {
       enrollmentStatus: null,
       canAccessContent: false,
       isPurchasable: true,
+      previewAs: null,
     });
   });
 
@@ -104,6 +111,7 @@ describe('CoursesService', () => {
       enrollmentStatus: null,
       canAccessContent: true,
       isPurchasable: false,
+      previewAs: null,
     });
   });
 
@@ -129,6 +137,7 @@ describe('CoursesService', () => {
       enrollmentStatus: 'active',
       canAccessContent: true,
       isPurchasable: false,
+      previewAs: null,
     });
   });
 
@@ -221,6 +230,30 @@ describe('CoursesService', () => {
         'course-id',
       ),
     ).resolves.toBeUndefined();
+  });
+
+  it('gives staff full access only with courses:read', async () => {
+    const reads = { detail: vi.fn().mockResolvedValue(courseView()) };
+    const staff = { ...CREATOR, id: 'staff-id', isStaff: true };
+
+    const withoutRead = await buildService(reads).findVisible(
+      staff,
+      'course-id',
+    );
+    expect(withoutRead.viewer?.canAccessContent).toBe(false);
+    expect(withoutRead.viewer?.isPurchasable).toBe(true);
+
+    const withRead = await buildService(reads, {}, undefined, [
+      'courses:read',
+    ]).findVisible(staff, 'course-id');
+    expect(withRead.viewer?.canAccessContent).toBe(true);
+    expect(withRead.viewer?.isPurchasable).toBe(false);
+
+    const superuser = await buildService(reads).findVisible(
+      { ...CREATOR, id: 'root-id', isSuperuser: true },
+      'course-id',
+    );
+    expect(superuser.viewer?.canAccessContent).toBe(true);
   });
 
   it('reports unknown courses when checking management rights', async () => {

@@ -22,7 +22,9 @@ export type CourseSortField =
   | 'publishedAt'
   | 'title'
   | 'priceCents'
-  | 'enrollmentCount';
+  | 'enrollmentCount'
+  | 'rating'
+  | 'durationSeconds';
 
 /** Sort direction. */
 export type CourseSortOrder = 'asc' | 'desc';
@@ -50,8 +52,16 @@ export interface CoursePage {
 export interface PublicCourseListOptions {
   offset: number;
   limit: number;
+  /** Single catalog (legacy links); treated as one entry in `catalogIds`. */
   catalogId?: string;
+  /** Catalog nodes; each includes all of its descendants. */
+  catalogIds?: string[];
   search?: string;
+  minPriceCents?: number;
+  maxPriceCents?: number;
+  minDurationSeconds?: number;
+  maxDurationSeconds?: number;
+  minRating?: number;
   sort?: CourseSortField;
   order?: CourseSortOrder;
 }
@@ -73,6 +83,10 @@ const SORT_COLUMNS: Record<CourseSortField, string> = {
   title: 'course.title',
   priceCents: 'course.priceCents',
   enrollmentCount: 'course.enrollmentCount',
+  durationSeconds: 'course.durationSeconds',
+  rating:
+    '(SELECT COALESCE(AVG(rating_sort.rating), 0) FROM "course_ratings" rating_sort' +
+    ' WHERE rating_sort."courseId" = course.id)',
 };
 
 /**
@@ -188,20 +202,49 @@ export class CoursesReadService {
       .andWhere("course.status = 'published'")
       .andWhere("course.visibility = 'public'");
 
-    if (options.catalogId) {
+    const catalogIds = uniqueCatalogIds(options);
+    if (catalogIds.length > 0) {
       query.andWhere(
         'EXISTS (SELECT 1 FROM "course_catalogs" link_filter' +
           ' WHERE link_filter."courseId" = course.id' +
           ' AND link_filter."catalogId" IN (' +
           '   WITH RECURSIVE catalog_tree AS (' +
-          '     SELECT id FROM catalogs WHERE id = :catalogId' +
+          '     SELECT id FROM catalogs WHERE id IN (:...catalogIds)' +
           '     UNION ALL' +
           '     SELECT c.id FROM catalogs c' +
           '     INNER JOIN catalog_tree t ON c."parentId" = t.id' +
           '   )' +
           '   SELECT id FROM catalog_tree' +
           ' ))',
-        { catalogId: options.catalogId },
+        { catalogIds },
+      );
+    }
+
+    if (options.minPriceCents !== undefined) {
+      query.andWhere('course.priceCents >= :minPriceCents', {
+        minPriceCents: options.minPriceCents,
+      });
+    }
+    if (options.maxPriceCents !== undefined) {
+      query.andWhere('course.priceCents <= :maxPriceCents', {
+        maxPriceCents: options.maxPriceCents,
+      });
+    }
+    if (options.minDurationSeconds !== undefined) {
+      query.andWhere('course.durationSeconds >= :minDurationSeconds', {
+        minDurationSeconds: options.minDurationSeconds,
+      });
+    }
+    if (options.maxDurationSeconds !== undefined) {
+      query.andWhere('course.durationSeconds <= :maxDurationSeconds', {
+        maxDurationSeconds: options.maxDurationSeconds,
+      });
+    }
+    if (options.minRating !== undefined) {
+      query.andWhere(
+        '(SELECT AVG(rating_filter.rating) FROM "course_ratings" rating_filter' +
+          ' WHERE rating_filter."courseId" = course.id) >= :minRating',
+        { minRating: options.minRating },
       );
     }
 
@@ -238,6 +281,7 @@ export class CoursesReadService {
       .addSelect('course.visibility', 'visibility')
       .addSelect('course.status', 'status')
       .addSelect('course.enrollmentCount', 'enrollmentCount')
+      .addSelect('course.durationSeconds', 'durationSeconds')
       // Engagement aggregates computed per row. They are indexed by courseId
       // and keep the list projection a single query instead of N+1 lookups.
       .addSelect(
@@ -351,6 +395,15 @@ export class CoursesReadService {
 
     return result;
   }
+}
+
+/** Combines the legacy single catalog id with the multi-select list. */
+function uniqueCatalogIds(options: PublicCourseListOptions): string[] {
+  const ids = [...(options.catalogIds ?? [])];
+  if (options.catalogId) {
+    ids.push(options.catalogId);
+  }
+  return [...new Set(ids.filter(Boolean))];
 }
 
 /**

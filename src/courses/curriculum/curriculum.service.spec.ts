@@ -65,7 +65,11 @@ function buildService(
 ): CurriculumService {
   return new CurriculumService(
     {} as DataSource,
-    courses as CoursesService,
+    {
+      isOversight: async (actor?: AuthenticatedUser) =>
+        Boolean(actor?.isSuperuser),
+      ...courses,
+    } as CoursesService,
     reads as CurriculumReadService,
   );
 }

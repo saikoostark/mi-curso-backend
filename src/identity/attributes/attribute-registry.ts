@@ -1,6 +1,7 @@
 import { AUDIT_ATTRIBUTES } from '../../audit/audit.attributes.js';
 import { CATALOGS_ATTRIBUTES } from '../../courses/catalogs/catalogs.attributes.js';
 import { COURSES_ATTRIBUTES } from '../../courses/courses.attributes.js';
+import { COUPONS_ATTRIBUTES } from '../../coupons/coupons.attributes.js';
 import { PURCHASES_ATTRIBUTES } from '../../commerce/purchases.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
@@ -22,6 +23,7 @@ export const ATTRIBUTE_REGISTRY: readonly AttributeDefinition[] = [
   ...Object.values(GROUPS_ATTRIBUTES),
   ...Object.values(CATALOGS_ATTRIBUTES),
   ...Object.values(COURSES_ATTRIBUTES),
+  ...Object.values(COUPONS_ATTRIBUTES),
   ...Object.values(WALLETS_ATTRIBUTES),
   ...Object.values(PURCHASES_ATTRIBUTES),
   ...Object.values(AUDIT_ATTRIBUTES),

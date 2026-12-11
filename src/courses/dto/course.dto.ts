@@ -236,6 +236,19 @@ export class UpdateCourseDto {
   catalogIds?: string[];
 }
 
+/** Optional learner preview mode for course detail and curriculum reads. */
+export class CourseReadQueryDto {
+  @ApiPropertyOptional({
+    enum: ['anonymous', 'student'],
+    description:
+      'Owners and admins may preview the course as an unregistered student or as an enrolled student.',
+  })
+  @Transform(normalizeFilter)
+  @IsOptional()
+  @IsIn(['anonymous', 'student'])
+  viewAs?: 'anonymous' | 'student';
+}
+
 /** Filters and paging shared by the owner and admin course lists. */
 export class ListCoursesQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
@@ -319,7 +332,20 @@ const PUBLIC_COURSE_SORT_FIELDS = [
   'title',
   'priceCents',
   'enrollmentCount',
+  'rating',
+  'durationSeconds',
 ] as const;
+
+/** Splits a comma-separated catalog id list from a query string. */
+const splitIds = ({ value }: { value: unknown }): unknown => {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return undefined;
+  }
+  return value
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+};
 
 /**
  * Filters and paging for `GET /courses`, the anonymous discovery list.
@@ -336,6 +362,70 @@ export class ListPublicCoursesQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID('4')
   catalogId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Comma-separated catalog ids; a course matches when any selected node or descendant is attached.',
+  })
+  @Transform(splitIds)
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  catalogIds?: string[];
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Minimum price in USD cents.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minPriceCents?: number;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Maximum price in USD cents.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxPriceCents?: number;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Minimum total duration in seconds.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minDurationSeconds?: number;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Maximum total duration in seconds.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxDurationSeconds?: number;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 5,
+    description: 'Only courses whose average rating is at least this value.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  minRating?: number;
 
   @ApiPropertyOptional({
     maxLength: 200,

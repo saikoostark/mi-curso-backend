@@ -34,6 +34,15 @@ export class CourseViewerState {
       'Whether this caller can acquire the course (published, public, not the owner, not already actively enrolled).',
   })
   isPurchasable: boolean;
+
+  @ApiProperty({
+    enum: ['anonymous', 'student'],
+    nullable: true,
+    example: null,
+    description:
+      'Set when an owner or admin is previewing the course as a learner; the viewer flags above already reflect the preview.',
+  })
+  previewAs: 'anonymous' | 'student' | null;
 }
 
 /** Public summary of the course owner; never includes contact or credentials. */
@@ -142,6 +151,12 @@ export class CourseView {
   enrollmentCount: number;
 
   @ApiProperty({
+    example: 5400,
+    description: 'Sum of the course lesson durations, in seconds.',
+  })
+  durationSeconds: number;
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     example: 4.5,
@@ -195,6 +210,7 @@ export interface CourseViewRow {
   visibility: CourseVisibility;
   status: CourseStatus;
   enrollmentCount: number;
+  durationSeconds: number;
   ratingAverage: string | number | null;
   ratingCount: string | number;
   commentCount: string | number;
@@ -238,6 +254,7 @@ export function toCourseViewFromRow(
     visibility: row.visibility,
     status: row.status,
     enrollmentCount: row.enrollmentCount,
+    durationSeconds: Number(row.durationSeconds ?? 0),
     ratingAverage:
       row.ratingAverage === null || row.ratingAverage === undefined
         ? null

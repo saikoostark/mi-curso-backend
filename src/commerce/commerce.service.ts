@@ -15,6 +15,8 @@ import { WalletsReadService } from '../wallets/wallets-read.service.js';
 import type { WalletView } from '../wallets/wallet.view.js';
 import { Purchase } from './purchase.entity.js';
 import { COMMERCE_ERRORS } from './commerce.error-codes.js';
+import { CouponsService } from '../coupons/coupons.service.js';
+import type { Coupon } from '../coupons/coupon.entity.js';
 import type { PurchaseView } from './purchase.view.js';
 import { purchaseViewFromEntity } from './purchase.view.js';
 import type { AuthenticatedUser } from '../identity/decorators/current-user.decorator.js';
@@ -50,6 +52,7 @@ export class CommerceService {
     private readonly dataSource: DataSource,
     private readonly movements: WalletMovementService,
     private readonly wallets: WalletsReadService,
+    private readonly coupons: CouponsService,
   ) {}
 
   /**
@@ -64,10 +67,11 @@ export class CommerceService {
     actor: AuthenticatedUser,
     courseId: string,
     idempotencyKey: string,
+    couponCode?: string,
   ): Promise<PurchaseResult> {
     try {
       return await this.dataSource.transaction((manager) =>
-        this.applyPurchase(manager, actor, courseId, idempotencyKey),
+        this.applyPurchase(manager, actor, courseId, idempotencyKey, couponCode),
       );
     } catch (error) {
       const constraint = uniqueViolationConstraint(error);
@@ -90,6 +94,7 @@ export class CommerceService {
     actor: AuthenticatedUser,
     courseId: string,
     idempotencyKey: string,
+    couponCode?: string,
   ): Promise<PurchaseResult> {
     const course = await manager.getRepository(Course).findOne({
       where: { id: courseId, deletedAt: IsNull() },
@@ -138,7 +143,20 @@ export class CommerceService {
       });
     }
 
-    const amountCents = BigInt(course.priceCents);
+    // A coupon is optional and locked here so concurrent uses cannot exceed
+    // its redemption cap. The discount is capped at the course price.
+    const coupon: Coupon | null = couponCode
+      ? await this.coupons.resolveForPurchase(
+          manager,
+          courseId,
+          couponCode,
+          actor.id,
+        )
+      : null;
+    const discountCents = coupon
+      ? this.coupons.discountFor(coupon, BigInt(course.priceCents))
+      : 0n;
+    const amountCents = BigInt(course.priceCents) - discountCents;
     let purchaseTransactionId: string | null = null;
     let lockedWallet: Wallet | null = null;
 
@@ -180,7 +198,7 @@ export class CommerceService {
       );
     }
 
-    await purchases.save(
+    const purchase = await purchases.save(
       purchases.create({
         buyerId: actor.id,
         sellerId: course.ownerId,
@@ -193,6 +211,17 @@ export class CommerceService {
         purchaseTransactionId,
       }),
     );
+
+    if (coupon) {
+      await this.coupons.recordRedemption(
+        manager,
+        coupon,
+        actor.id,
+        courseId,
+        purchase.id,
+        discountCents,
+      );
+    }
 
     course.enrollmentCount += 1;
     await manager.getRepository(Course).save(course);
@@ -339,6 +368,9 @@ export class CommerceService {
     purchase.refundIdempotencyKey = idempotencyKey;
     purchase.refundReason = reason ?? null;
     await purchases.save(purchase);
+
+    // A refund releases the coupon usage so the learner can use it again.
+    await this.coupons.releaseRedemption(manager, purchase.id);
 
     return {
       purchase: await this.purchaseView(manager, purchase.id),

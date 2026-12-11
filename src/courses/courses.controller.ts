@@ -33,6 +33,7 @@ import {
   CourseResponseDto,
 } from './dto/course-response.dto.js';
 import {
+  CourseReadQueryDto,
   CreateCourseDto,
   ListCoursesQueryDto,
   ListPublicCoursesQueryDto,
@@ -101,7 +102,13 @@ export class CoursesController {
       offset: (query.page - 1) * query.limit,
       limit: query.limit,
       catalogId: query.catalogId,
+      catalogIds: query.catalogIds,
       search: query.search,
+      minPriceCents: query.minPriceCents,
+      maxPriceCents: query.maxPriceCents,
+      minDurationSeconds: query.minDurationSeconds,
+      maxDurationSeconds: query.maxDurationSeconds,
+      minRating: query.minRating,
       sort: query.sort,
       order: query.order,
     });
@@ -129,8 +136,9 @@ export class CoursesController {
   async detail(
     @OptionalCurrentUser() actor: AuthenticatedUser | undefined,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: CourseReadQueryDto,
   ) {
-    return this.courses.findVisible(actor, id);
+    return this.courses.findVisible(actor, id, query.viewAs);
   }
 
   /**

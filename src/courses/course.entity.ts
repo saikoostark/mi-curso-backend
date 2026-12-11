@@ -59,6 +59,7 @@ export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
 @Check('CHK_courses_visibility', `"visibility" IN ('public', 'private')`)
 @Check('CHK_courses_price_nonnegative', `"priceCents" >= 0`)
 @Check('CHK_courses_enrollment_nonnegative', `"enrollmentCount" >= 0`)
+@Check('CHK_courses_duration_nonnegative', `"durationSeconds" >= 0`)
 export class Course {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -99,6 +100,10 @@ export class Course {
   /** Denormalized count maintained by the enrollment flow (later phase). */
   @Column({ type: 'int', default: 0 })
   enrollmentCount: number;
+
+  /** Sum of every lesson duration; maintained by the curriculum service. */
+  @Column({ type: 'int', default: 0 })
+  durationSeconds: number;
 
   @Column({ type: 'timestamptz', nullable: true })
   publishedAt: Date | null;

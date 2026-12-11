@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -36,6 +37,7 @@ import {
   UpdateLessonDto,
   UpdateSectionDto,
 } from './dto/curriculum.dto.js';
+import { CourseReadQueryDto } from '../dto/course.dto.js';
 import {
   CurriculumResponseDto,
   LessonResponseDto,
@@ -72,8 +74,9 @@ export class CurriculumController {
   async detail(
     @OptionalCurrentUser() actor: AuthenticatedUser | undefined,
     @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Query() query: CourseReadQueryDto,
   ) {
-    return this.curriculum.curriculum(actor, courseId);
+    return this.curriculum.curriculum(actor, courseId, query.viewAs);
   }
 
   /**

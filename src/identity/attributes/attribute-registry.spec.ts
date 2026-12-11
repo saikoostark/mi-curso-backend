@@ -2,6 +2,7 @@ import { ATTRIBUTE_REGISTRY } from './attribute-registry.js';
 import { AUDIT_ATTRIBUTES } from '../../audit/audit.attributes.js';
 import { CATALOGS_ATTRIBUTES } from '../../courses/catalogs/catalogs.attributes.js';
 import { COURSES_ATTRIBUTES } from '../../courses/courses.attributes.js';
+import { COUPONS_ATTRIBUTES } from '../../coupons/coupons.attributes.js';
 import { PURCHASES_ATTRIBUTES } from '../../commerce/purchases.attributes.js';
 import { GROUPS_ATTRIBUTES } from '../groups/groups.attributes.js';
 import { USERS_ATTRIBUTES } from '../users/users.attributes.js';
@@ -15,6 +16,7 @@ describe('ATTRIBUTE_REGISTRY', () => {
       ...Object.values(GROUPS_ATTRIBUTES),
       ...Object.values(CATALOGS_ATTRIBUTES),
       ...Object.values(COURSES_ATTRIBUTES),
+      ...Object.values(COUPONS_ATTRIBUTES),
       ...Object.values(WALLETS_ATTRIBUTES),
       ...Object.values(PURCHASES_ATTRIBUTES),
       ...Object.values(AUDIT_ATTRIBUTES),
@@ -50,6 +52,10 @@ describe('ATTRIBUTE_REGISTRY', () => {
       'catalogs:delete',
       'catalogs:read',
       'catalogs:update',
+      'coupons:create',
+      'coupons:delete',
+      'coupons:read',
+      'coupons:update',
       'courses:create',
       'courses:delete',
       'courses:read',
